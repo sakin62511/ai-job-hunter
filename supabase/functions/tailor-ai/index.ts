@@ -1,0 +1,97 @@
+// Edge Function: tailor-ai (OPTIONAL enhancement)
+// Polishes the deterministic tailoring with Gemini (free tier) — same
+// never-invent rules, enforced again on the way out: every bullet the
+// model returns is checked against the master CV, and anything it cannot
+// prove is dropped and reported as a flagged claim instead of shipped.
+// If GEMINI_API_KEY is not set as an Edge Function secret, this returns
+// 501 and the app uses its built-in deterministic engine (which needs no
+// key at all). Never required, never paid.
+// Deploy: supabase functions deploy tailor-ai
+// Secret: supabase secrets set GEMINI_API_KEY=...
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const MODEL = 'gemini-2.5-flash';
+
+function wordOverlap(a: string, b: string): number {
+  const aw = new Set(a.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  const bw = new Set(b.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  if (aw.size === 0) return 0;
+  let hits = 0;
+  aw.forEach((w) => {
+    if (bw.has(w)) hits++;
+  });
+  return hits / aw.size;
+}
+
+Deno.serve(async (req) => {
+  const apiKey = Deno.env.get('GEMINI_API_KEY');
+  if (!apiKey) {
+    return new Response(
+      JSON.stringify({ error: 'AI tailoring is not configured (no GEMINI_API_KEY). The built-in deterministic engine is used instead.' }),
+      { status: 501, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
+  try {
+    const { job, cvText } = await req.json();
+    if (!job || !cvText) {
+      return new Response(JSON.stringify({ error: 'job and cvText are required.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const prompt = [
+      'You tailor a resume to a job posting. RULES (non-negotiable):',
+      '1. Use ONLY facts present in the master CV below. Never invent a skill, employer, number, or achievement.',
+      '2. Reorder and rephrase CV bullets to match the posting. Do not add anything new.',
+      '3. List every posting requirement the CV cannot prove as flagged_claims.',
+      'Return JSON only: {"bullets": string[], "cover_letter": string, "flagged_claims": string[]}.',
+      '',
+      `JOB: ${job.title} at ${job.company}`,
+      (job.description ?? '').slice(0, 6000),
+      '',
+      'MASTER CV:',
+      String(cvText).slice(0, 8000),
+    ].join('\n');
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+        }),
+      }
+    );
+    if (!res.ok) throw new Error(`Gemini API ${res.status}`);
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+    const parsed = JSON.parse(text) as { bullets?: string[]; cover_letter?: string; flagged_claims?: string[] };
+
+    // Guardrail: drop any bullet the CV cannot prove (>=50% word overlap).
+    const kept: string[] = [];
+    const dropped: string[] = [];
+    for (const b of parsed.bullets ?? []) {
+      if (wordOverlap(b, cvText) >= 0.5) kept.push(b);
+      else dropped.push(`AI draft dropped (not provable from your CV): "${b.slice(0, 120)}"`);
+    }
+
+    return new Response(
+      JSON.stringify({
+        bullets: kept,
+        cover_letter: parsed.cover_letter ?? '',
+        flagged_claims: [...(parsed.flagged_claims ?? []), ...dropped],
+      }),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
+  } catch (e) {
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+});

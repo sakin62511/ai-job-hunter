@@ -1,0 +1,8 @@
+# Cloudflare Pages — build settings.
+# Dashboard path (recommended first time): Workers & Pages → Create →
+# Pages → Connect to Git → select this repo → Framework preset: Vite →
+# Build command: npm run build → Build output directory: dist →
+# add the VITE_ env vars from .env.example → Save and Deploy.
+# Or from the CLI: npx wrangler pages deploy dist --project-name ai-job-hunter
+name = "ai-job-hunter"
+pages_build_output_dir = "dist"

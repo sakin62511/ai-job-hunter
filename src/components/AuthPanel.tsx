@@ -1,0 +1,221 @@
+// Auth: email/password sign-in with 5-failed-attempts / 15-minute lockout
+// (visible unlock time + countdown) and recovery-code reset — there is no
+// email sender in this app, so the recovery code is the ONLY way back.
+// The code is shown ONCE at sign-up behind an explicit "I saved this code"
+// gate, and stored only as a SHA-256 hash (RPC store_recovery_code).
+
+import { useEffect, useState } from 'react';
+import { supabase, callFunction } from '../lib/supabase';
+
+interface Lockout {
+  locked: boolean;
+  locked_until: string | null;
+  failed_count: number;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function makeRecoveryCode(): string {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const arr = new Uint8Array(12);
+  crypto.getRandomValues(arr);
+  const raw = [...arr].map((b) => chars[b % chars.length]).join('');
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+
+export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savedCode, setSavedCode] = useState(false);
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const [lockout, setLockout] = useState<Lockout | null>(null);
+  const [countdown, setCountdown] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!lockout?.locked || !lockout.locked_until) return;
+    const tick = () => {
+      const ms = new Date(lockout.locked_until!).getTime() - Date.now();
+      if (ms <= 0) {
+        setLockout(null);
+        return;
+      }
+      const m = Math.floor(ms / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      setCountdown(`${m}:${String(s).padStart(2, '0')}`);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockout]);
+
+  async function checkLockout(e: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('check_lockout', { p_email: e });
+    if (error) return false; // fail open only for the check; sign-in itself is still gated server-side by Supabase
+    const lo = data as Lockout;
+    if (lo.locked) setLockout(lo);
+    return lo.locked;
+  }
+
+  async function handleSignIn() {
+    setError(null);
+    setBusy(true);
+    try {
+      if (await checkLockout(email)) return;
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        await supabase.rpc('record_failed_attempt', { p_email: email });
+        const { data } = await supabase.rpc('check_lockout', { p_email: email });
+        const lo = data as Lockout;
+        if (lo.locked) {
+          setLockout(lo);
+          setError(`Too many failed attempts. Account locked until ${new Date(lo.locked_until!).toLocaleTimeString()} — try again then.`);
+        } else {
+          setError(`Sign-in failed. ${5 - lo.failed_count} attempt(s) left before a 15-minute lockout.`);
+        }
+        return;
+      }
+      await supabase.rpc('reset_failed_attempts', { p_email: email });
+      onAuthed();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSignUp() {
+    setError(null);
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName } },
+      });
+      if (error) throw error;
+      const userId = data.user?.id;
+      if (!userId) throw new Error('Sign-up did not return a user. Check your Supabase Auth settings (email confirmations).');
+      // Recovery code: generated + shown ONCE, stored only as a hash.
+      const code = makeRecoveryCode();
+      const hash = await sha256Hex(code);
+      const { error: rpcErr } = await supabase.rpc('store_recovery_code', { p_user_id: userId, p_code_hash: hash });
+      if (rpcErr) throw new Error(`Account created, but the recovery code could not be stored: ${rpcErr.message}`);
+      setPendingCode(code);
+      setSavedCode(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleForgot() {
+    setError(null);
+    setBusy(true);
+    try {
+      await callFunction('reset-password', { email, recovery_code: recoveryCode, new_password: newPassword });
+      setError(null);
+      setMode('signin');
+      setPassword('');
+      alert('Password reset. Sign in with your new password.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Recovery-code gate: shown once after sign-up. No way past it without
+  // ticking "I saved this code" — there is no email reset.
+  if (pendingCode) {
+    return (
+      <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
+        <h2 className="text-xl font-bold mb-2">Save your recovery code — now</h2>
+        <p className="text-dim text-sm mb-4">
+          This app has <b>no email password reset</b>. This code is the <b>only</b> way back into your account.
+          It will never be shown again. Write it down or store it in a password manager.
+        </p>
+        <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest text-sky-300 select-all">
+          {pendingCode}
+        </div>
+        <label className="flex items-start gap-2 mt-4 text-sm cursor-pointer">
+          <input type="checkbox" checked={savedCode} onChange={(e) => setSavedCode(e.target.checked)} className="mt-1" />
+          <span>I saved this code — no email reset, without it I cannot get back in.</span>
+        </label>
+        <button className="btn-primary w-full mt-4" disabled={!savedCode} onClick={onAuthed}>
+          Continue to the app
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
+      <h1 className="text-2xl font-bold">AI Job Hunter</h1>
+      <p className="text-dim text-sm mt-1 mb-5">
+        Job matches with proof — never invented, never auto-sent. First month free, no card required.
+      </p>
+
+      <div className="flex gap-2 mb-5">
+        {(['signin', 'signup', 'forgot'] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => {
+              setMode(m);
+              setError(null);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold border ${mode === m ? 'tab-active border' : 'border-transparent text-dim'}`}
+          >
+            {m === 'signin' ? 'Sign in' : m === 'signup' ? 'Create account' : 'Forgot password'}
+          </button>
+        ))}
+      </div>
+
+      {lockout?.locked && (
+        <div className="rounded-xl bg-red-500/20 border border-red-400/40 p-3 text-sm mb-4">
+          Account locked after 5 failed attempts. Try again at{' '}
+          {new Date(lockout.locked_until!).toLocaleTimeString()} ({countdown} left).
+        </div>
+      )}
+
+      {mode === 'signup' && (
+        <input className="input mb-3" placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+      )}
+      <input className="input mb-3" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+      {mode !== 'forgot' && (
+        <input className="input mb-3" type="password" placeholder="Password (min 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+      )}
+      {mode === 'forgot' && (
+        <>
+          <input className="input mb-3 font-mono" placeholder="Recovery code (XXXX-XXXX-XXXX)" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())} />
+          <input className="input mb-3" type="password" placeholder="New password (min 8 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+          <p className="text-dim text-xs mb-3">The recovery code was shown once when you signed up. There is no email reset.</p>
+        </>
+      )}
+
+      {error && <p className="text-red-300 text-sm mb-3">{error}</p>}
+
+      <button
+        className="btn-primary w-full"
+        disabled={busy || (lockout?.locked ?? false) || !email || (mode !== 'forgot' && password.length < 8) || (mode === 'forgot' && (!recoveryCode || newPassword.length < 8))}
+        onClick={mode === 'signin' ? handleSignIn : mode === 'signup' ? handleSignUp : handleForgot}
+      >
+        {busy ? 'Working…' : mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Reset password'}
+      </button>
+
+      <p className="text-dim text-xs mt-4">
+        5 failed sign-in attempts lock the account for 15 minutes. Your data is scoped to your account only —
+        signing out shows only the sign-in screen.
+      </p>
+    </div>
+  );
+}

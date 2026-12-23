@@ -1,0 +1,100 @@
+// Deterministic match-score engine (no LLM, no API key).
+// Every score ships with reasons: which requirements the CV meets, which
+// it misses, in plain language. A score without reasons is not shown.
+//
+// Scoring: 60% skill coverage (lexicon skills present in the JD) +
+// 25% title/role relevance (target-role words in the JD) +
+// 15% keyword overlap (JD content words found in the CV).
+// Bands: >=70 Strong · 50–69 Worth a look · <50 "probably skip".
+
+import { htmlToText, tokenize, wordSet } from './text';
+import { SKILLS, roleFamily } from './skills';
+import type { Job } from './types';
+
+export interface ScoreResult {
+  score: number;
+  band: 'strong' | 'moderate' | 'skip';
+  matched: string[];
+  missing: string[];
+  reasons: string[];
+  family: string;
+}
+
+function skillsIn(text: string): string[] {
+  const lower = ` ${htmlToText(text).toLowerCase()} `;
+  const found: string[] = [];
+  for (const skill of SKILLS) {
+    // Word-boundary-ish match so "go" doesn't match "going".
+    const re = new RegExp(`(^|[^a-z0-9+#])${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9+#]|$)`, 'i');
+    if (re.test(lower)) found.push(skill);
+  }
+  return found;
+}
+
+export function scoreJob(cvText: string, job: Job, targetRoles: string[]): ScoreResult {
+  const jd = htmlToText(job.description || '');
+  const jdSkills = skillsIn(jd);
+  const cvSkills = skillsIn(cvText);
+  const cvSkillSet = new Set(cvSkills);
+
+  const matched = jdSkills.filter((s) => cvSkillSet.has(s));
+  const missing = jdSkills.filter((s) => !cvSkillSet.has(s));
+
+  const skillCoverage = jdSkills.length === 0 ? 0.5 : matched.length / jdSkills.length;
+
+  // Title / role relevance: how many of the user's target-role words appear.
+  const roleWords = targetRoles
+    .join(' ')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 2);
+  const jdLower = `${job.title} ${jd}`.toLowerCase();
+  const roleHits = roleWords.filter((w) => jdLower.includes(w)).length;
+  const roleRelevance = roleWords.length === 0 ? 0.5 : Math.min(1, roleHits / Math.max(3, roleWords.length));
+
+  // Keyword overlap: JD content words present in the CV.
+  const jdWords = wordSet(jd);
+  const cvWords = wordSet(cvText);
+  let overlap = 0;
+  jdWords.forEach((w) => {
+    if (cvWords.has(w)) overlap++;
+  });
+  const keywordOverlap = jdWords.size === 0 ? 0 : Math.min(1, overlap / Math.max(20, jdWords.size * 0.5));
+
+  const score = Math.round(
+    Math.min(99, Math.max(3, skillCoverage * 60 + roleRelevance * 25 + keywordOverlap * 15))
+  );
+
+  const band: ScoreResult['band'] = score >= 70 ? 'strong' : score >= 50 ? 'moderate' : 'skip';
+
+  const reasons: string[] = [];
+  if (matched.length > 0) reasons.push(`Matches your experience: ${matched.slice(0, 6).join(', ')}${matched.length > 6 ? ` +${matched.length - 6} more` : ''}.`);
+  if (missing.length > 0) reasons.push(`Missing from your CV: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ` +${missing.length - 6} more` : ''}.`);
+  if (roleRelevance >= 0.6) reasons.push('Role title closely matches your target roles.');
+  else if (roleRelevance < 0.3) reasons.push('Role title is a weak match for your target roles.');
+  if (band === 'skip') reasons.push('Probably skip — the gap is wide; apply only if the role itself excites you.');
+  if (jdSkills.length === 0) reasons.push('The posting lists few concrete skills, so this score leans on keyword overlap.');
+
+  return { score, band, matched, missing, reasons, family: roleFamily(job.title, jd) };
+}
+
+/** Posting-age label + dead-posting flag (freshness filter). */
+export function postingAge(publishedAt: string | null): { label: string; days: number | null; stale: boolean } {
+  if (!publishedAt) return { label: 'Age unknown', days: null, stale: false };
+  const days = Math.floor((Date.now() - new Date(publishedAt).getTime()) / 86_400_000);
+  return {
+    label: days <= 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago`,
+    days,
+    stale: days > 45,
+  };
+}
+
+/** Sponsorship signal from JD text (free keyword filter, no API). */
+export function sponsorshipSignal(description: string): 'mentions' | 'none' | 'no-sponsorship' {
+  const t = htmlToText(description).toLowerCase();
+  if (/no sponsorship|no visa sponsorship|do not (offer|provide).*sponsorship|not offer.*sponsorship|will not sponsor|unable to sponsor|without sponsorship/i.test(t)) return 'no-sponsorship';
+  if (/sponsorship|h-1b|h1b|visa sponsor|work visa/i.test(t)) return 'mentions';
+  return 'none';
+}
+
+export { tokenize };
