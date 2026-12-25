@@ -60,7 +60,11 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
   async function checkLockout(e: string): Promise<boolean> {
     const { data, error } = await supabase.rpc('check_lockout', { p_email: e });
     if (error) return false; // fail open only for the check; sign-in itself is still gated server-side by Supabase
-    const lo = data as Lockout;
+    const lo = data as Lockout | null;
+    // Live check_lockout returns NULL when the email has no row in
+    // auth_attempts (any brand-new user, or a row deleted by a password
+    // reset) — no row means no lockout, not a crash.
+    if (!lo) return false;
     if (lo.locked) setLockout(lo);
     return lo.locked;
   }
@@ -74,8 +78,13 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
       if (error) {
         await supabase.rpc('record_failed_attempt', { p_email: email });
         const { data } = await supabase.rpc('check_lockout', { p_email: email });
-        const lo = data as Lockout;
-        if (lo.locked) {
+        const lo = data as Lockout | null;
+        // Same null case as checkLockout: no auth_attempts row (e.g. the
+        // record_failed_attempt call failed, or the row was just deleted).
+        // Never crash on it — show the plain sign-in failure instead.
+        if (!lo) {
+          setError('Sign-in failed. Check your email and password and try again.');
+        } else if (lo.locked) {
           setLockout(lo);
           setError(`Too many failed attempts. Account locked until ${new Date(lo.locked_until!).toLocaleTimeString()} — try again then.`);
         } else {
