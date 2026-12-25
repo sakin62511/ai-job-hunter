@@ -370,3 +370,136 @@ begin
   insert into public.recovery_codes (user_id, code_hash) values (p_user_id, p_code_hash);
 end;
 $$;
+
+-- ============ ADMIN LOCK (26 Dec 2026) ============
+-- One immutable admin identity: Wakthi Anam Sakin <sakin62511@gmail.com>,
+-- display name "Sakin". Enforcement is SERVER-SIDE, never UI-only:
+--  * profiles.is_admin + is_owner are true ONLY for that email (column,
+--    backfill, ensure_profile, and a trigger all enforce it).
+--  * is_admin() ALSO requires the Supabase Auth UUID to be the profile id
+--    (profiles.id IS the auth UUID) AND {"role":"admin"} in the user's
+--    app_metadata — so nobody can inherit admin by changing an email.
+--    app_metadata is set by the owner with the service role, see
+--    supabase/admin-bootstrap.md. (user_metadata is NOT trusted: users
+--    can edit their own.)
+--  * Admin reads go through SECURITY DEFINER RPCs that check is_admin()
+--    AND MFA (AAL2) — the RLS policy below only lets an admin list
+--    profiles; every other user-data table keeps its own-row policy.
+--  * RLS is enabled on EVERY user-data table (see the RLS section above).
+--  * Service-role keys live only as Supabase Edge Function secrets /
+--    GitHub secrets — never in frontend code or .env.
+-- Run this whole file in the Supabase SQL editor to apply. Nothing here
+-- touches any user's email, CV, scores or applications.
+
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+
+-- The lock, applied to existing rows: only the owner's Gmail keeps
+-- owner/admin. Any other account that somehow holds the flags loses them.
+update public.profiles
+set is_owner = (lower(email) = 'sakin62511@gmail.com'),
+    is_admin = (lower(email) = 'sakin62511@gmail.com');
+
+-- Defense in depth: no INSERT/UPDATE can ever grant owner/admin to any
+-- other email, whatever the client sends.
+create or replace function public.enforce_admin_lock()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if lower(new.email) <> 'sakin62511@gmail.com' then
+    new.is_owner := false;
+    new.is_admin := false;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_admin_lock on public.profiles;
+create trigger trg_enforce_admin_lock
+  before insert or update on public.profiles
+  for each row execute function public.enforce_admin_lock();
+
+-- Bootstrap a profile at first sign-in. Admin/owner ONLY for the owner's
+-- Gmail; everyone else is a plain user. A new admin profile with no name
+-- displays as "Sakin".
+create or replace function public.ensure_profile(p_email text, p_full_name text)
+returns public.profiles language plpgsql security definer set search_path = public as $$
+declare
+  v_profile public.profiles;
+  v_is_admin boolean;
+begin
+  v_is_admin := lower(p_email) = 'sakin62511@gmail.com';
+  insert into public.profiles (id, email, full_name, is_owner, is_admin, trial_started_at, trial_ends_at)
+  values (
+    auth.uid(),
+    lower(p_email),
+    case when v_is_admin and nullif(p_full_name, '') is null then 'Sakin' else nullif(p_full_name, '') end,
+    v_is_admin,
+    v_is_admin,
+    now(),
+    now() + interval '30 days'
+  )
+  on conflict (id) do update set email = excluded.email
+  returning * into v_profile;
+  return v_profile;
+end;
+$$;
+
+-- Is this user the admin? Requires ALL THREE: the profiles flag, the
+-- owner's Gmail, and {"role":"admin"} in app_metadata (set with the
+-- service role — see admin-bootstrap.md). The JWT check means a
+-- profiles-row edit alone can never mint an admin.
+create or replace function public.is_admin(p_uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select p.is_admin
+      and lower(p.email) = 'sakin62511@gmail.com'
+      and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    from public.profiles p where p.id = p_uid
+  ), false);
+$$;
+
+-- Admin workspace stats (read-only counts, no user content). Requires
+-- admin AND MFA (AAL2). Distinct errors so the UI can say exactly why.
+create or replace function public.admin_stats()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_aal text;
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'ADMIN_FORBIDDEN: admin role required.';
+  end if;
+  v_aal := auth.jwt() ->> 'aal';
+  if v_aal is distinct from 'aal2' then
+    raise exception 'ADMIN_MFA_REQUIRED: admin access requires MFA (authenticator app). Enroll it in Admin → Security first.';
+  end if;
+  return jsonb_build_object(
+    'users', (select count(*) from public.profiles),
+    'admins', (select count(*) from public.profiles where is_admin),
+    'cvs', (select count(*) from public.master_cvs),
+    'jobs', (select count(*) from public.jobs),
+    'scores', (select count(*) from public.job_scores),
+    'applications', (select count(*) from public.applications),
+    'by_stage', (select coalesce(jsonb_object_agg(stage, n), '{}'::jsonb)
+                  from (select stage, count(*) as n from public.applications group by stage) s),
+    'last_job_fetch', (select max(fetched_at) from public.jobs)
+  );
+end;
+$$;
+
+-- Admin user list (email + plan + dates only — no CVs, scores or
+-- applications). Same admin + MFA gates as admin_stats().
+create or replace function public.admin_users()
+returns table (id uuid, email text, full_name text, plan text, is_admin boolean, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.email, p.full_name, p.plan, p.is_admin, p.created_at
+  from public.profiles p
+  where public.is_admin(auth.uid())
+    and (auth.jwt() ->> 'aal') = 'aal2'
+  order by p.created_at asc;
+$$;
+
+-- Admins may list profiles (for the admin panel). All other tables keep
+-- their own-row policies; the RPCs above are the only admin read path
+-- for aggregate data.
+drop policy if exists "admins read profiles" on public.profiles;
+create policy "admins read profiles" on public.profiles
+  for select using (public.is_admin(auth.uid()));

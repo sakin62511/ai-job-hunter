@@ -10,6 +10,7 @@ import { salaryInfo, parseSalary } from '../src/lib/salary';
 import { countNonLatin, cvMeaningfulLength } from '../src/lib/text';
 import { checkPdf } from '../src/lib/pdf';
 import { parseVoiceCommand } from '../src/lib/voice';
+import { parseCvText, extractSkills } from '../src/lib/cv-parse';
 import type { Job, MasterCv } from '../src/lib/types';
 
 let failures = 0;
@@ -111,6 +112,26 @@ check('Bangla chars counted as non-Latin', bangla.count > 0, `count=${bangla.cou
 check('near-empty CV blocked', checkPdf('Hi').ok === false);
 check('real CV passes, no confirm needed', checkPdf(CV.raw_text).ok === true && checkPdf(CV.raw_text).needsConfirm === false);
 check('Bangla CV needs confirm', checkPdf(CV.raw_text + '\nআমি বাংলা বলি।').needsConfirm === true);
+
+console.log('— CV parsing (26 Dec fix) —');
+const pasted = [
+  'Arif Rahman — Junior Web Developer',
+  'Experience',
+  'Freelance Web Developer 2024–present — built 5 small business websites with React.',
+  'Video Editor 2023–present — edited 100+ short-form videos.',
+  'Education',
+  'BSc in Computer Science (in progress), Dhaka.',
+  'Skills: HTML, CSS, JavaScript, React, Node.js, Git, Figma, video editing.',
+].join('\n');
+const parsed = parseCvText(pasted);
+const sec = (id: string) => parsed.find((s) => s.id === id)?.body ?? '';
+check('experience section parsed', sec('experience').includes('Freelance Web Developer'));
+check('education section parsed', sec('education').includes('BSc in Computer Science'));
+check('skills section filled from lexicon', sec('skills').toLowerCase().includes('react') && sec('skills').toLowerCase().includes('javascript'));
+check('summary is not the whole CV', !sec('summary').includes('Freelance Web Developer'));
+const noHeadings = parseCvText('Jane Doe\nFrontend Developer 2022–present — React, TypeScript.\nBSc Computer Science, 2021.');
+check('no-headings fallback keeps experience + education', noHeadings.find((s) => s.id === 'experience')!.body.includes('Frontend Developer') && noHeadings.find((s) => s.id === 'education')!.body.includes('BSc'));
+check('extractSkills finds react + git', extractSkills('React, Git, Docker and Figma.').includes('react') && extractSkills('React, Git, Docker and Figma.').includes('git'));
 
 console.log('— voice intents —');
 check('find jobs', parseVoiceCommand('find jobs for me').type === 'find-jobs');

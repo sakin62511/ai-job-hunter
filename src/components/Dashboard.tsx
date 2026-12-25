@@ -1,15 +1,22 @@
-// Dashboard — the ranked match feed.
-// Each job shows: score with reasons, matched/missing, salary (listed or
-// "Market est."), posting age + stale flag, sponsorship signal, and the
-// Remotive attribution link. Weak matches are labelled "probably skip".
+// Dashboard — the ranked match feed, redesigned (26 Dec 2026).
+// Patterns stolen, per research: Teal (command centre: overview + stages
+// + follow-ups), LinkedIn Jobs (personalised feed + instant filters),
+// Wellfound (salary / location / remote eligibility on the card),
+// Jobscan (explain WHY a match or mismatch — never a bare percentage),
+// Huntr (the Tracker owns the Kanban; this tab owns the feed).
+// Style: premium LIGHT page; the dark aurora band holds only the
+// overview strip + the single top match as a glass showpiece.
+// Each job shows: score ring with reasons, matched/missing chips, salary
+// (listed or "Market est."), posting age + stale flag + last-checked date,
+// sponsorship signal, and the Remotive attribution link. Weak matches are
+// labelled "probably skip". Nothing is ever auto-sent.
 
 import { useEffect, useState } from 'react';
 import type { JobScore, MasterCv, Profile } from '../lib/types';
-import { loadScores, refreshJobs, rescoreAll } from '../lib/data';
+import { loadScores, refreshJobs, rescoreAll, getJobsFreshness, checkTailorLimits } from '../lib/data';
 import { postingAge, sponsorshipSignal } from '../lib/scoring';
 import { salaryInfo, formatSalary } from '../lib/salary';
 import { tailorPacket, buildInterviewPrep } from '../lib/tailoring';
-import { checkTailorLimits } from '../lib/data';
 import { supabase } from '../lib/supabase';
 
 type Filter = 'all' | 'strong' | 'skip' | 'dismissed';
@@ -23,18 +30,52 @@ interface Props {
   voiceSignal?: { kind: 'refresh' | 'tailor-best'; nonce: number } | null;
 }
 
+/** Score ring: coral owns the %, ring colour owns the band. */
+function ScoreRing({ score, band }: { score: number; band: 'strong' | 'moderate' | 'skip' }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const ring = band === 'strong' ? '#2dd4bf' : band === 'moderate' ? '#f5b041' : '#94a3b8';
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: 64, height: 64 }} aria-label={`${score} out of 100`}>
+      <svg width="64" height="64" viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(148,163,184,0.3)" strokeWidth="5" />
+        <circle
+          cx="32" cy="32" r={r} fill="none" stroke={ring} strokeWidth="5" strokeLinecap="round"
+          strokeDasharray={`${(score / 100) * c} ${c}`}
+        />
+      </svg>
+      <span className="font-mono-num text-lg font-bold" style={{ color: '#e4572e' }}>{score}</span>
+    </span>
+  );
+}
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return 'never';
+  const d = new Date(iso);
+  const today = new Date();
+  const sameDay = d.toDateString() === today.toDateString();
+  return sameDay ? `today ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : d.toLocaleDateString();
+}
+
 export default function Dashboard({ userId, profile, cv, onTailored, onOpenReferral, voiceSignal }: Props) {
   const [scores, setScores] = useState<JobScore[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
+  const [remoteOnly, setRemoteOnly] = useState(false);
+  const [hideStale, setHideStale] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [tailoringId, setTailoringId] = useState<string | null>(null);
+  const [lastChecked, setLastChecked] = useState<string | null>(null);
+  const [jobCount, setJobCount] = useState(0);
 
   async function load() {
     setLoading(true);
     try {
       setScores(await loadScores(userId));
+      const fresh = await getJobsFreshness();
+      setLastChecked(fresh.lastFetchedAt);
+      setJobCount(fresh.jobCount);
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -68,9 +109,15 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
       const res = await refreshJobs(userId, profile.target_roles);
       if (cv) await rescoreAll(userId, cv, profile.target_roles);
       await load();
-      setNotice(`Fetched ${res.fetched} jobs and re-scored your matches.`);
+      setNotice(
+        res.fetched > 0
+          ? `Fetched ${res.fetched} fresh jobs and re-scored your matches.`
+          : 'Feed is already fresh (Remotive allows ~4 fetches a day) — re-scored your matches against the stored jobs.'
+      );
     } catch (e) {
-      setNotice(`Refresh failed: ${(e as Error).message}`);
+      setNotice(
+        `Refresh failed: ${(e as Error).message} Your stored matches are still here — try again in a few minutes; the daily refresh also runs automatically.`
+      );
     } finally {
       setRefreshing(false);
     }
@@ -121,32 +168,177 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
     await load();
   }
 
+  const active = scores.filter((s) => !s.dismissed);
+  const strongCount = active.filter((s) => s.score >= 70).length;
+  const topMatch = filter === 'all' && !remoteOnly && !hideStale
+    ? [...active].sort((a, b) => b.score - a.score).find((s) => s.score >= 70) ?? null
+    : null;
+
   const visible = scores.filter((s) => {
+    if (topMatch && s.id === topMatch.id) return false;
     if (filter === 'strong') return !s.dismissed && s.score >= 70;
     if (filter === 'skip') return !s.dismissed && s.score < 50;
     if (filter === 'dismissed') return s.dismissed;
-    return !s.dismissed;
+    if (s.dismissed) return false;
+    if (remoteOnly && !s.job?.remote) return false;
+    if (hideStale && postingAge(s.job?.published_at ?? null).stale) return false;
+    return true;
   });
+
+  function jobCard(s: JobScore, featured: boolean) {
+    const job = s.job!;
+    const age = postingAge(job.published_at);
+    const sponsor = sponsorshipSignal(job.description);
+    const sal = salaryInfo(job);
+    const band = s.score >= 70 ? 'strong' : s.score >= 50 ? 'moderate' : 'skip';
+    return (
+      <article key={s.id} className={featured ? 'glass-match rounded-2xl p-5 rise' : 'glass rounded-2xl p-5 glass-hover rise'}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {featured && <p className="text-xs font-bold tracking-wide mb-1" style={{ color: '#ff7a4d' }}>TOP MATCH TODAY</p>}
+            <h3 className="font-bold text-lg leading-snug">{job.title}</h3>
+            <p className="text-dim text-sm">
+              {job.company} · {job.location || 'Location not listed'}
+              {job.remote ? ' · Remote' : ''}
+              {job.job_type ? ` · ${job.job_type}` : ''}
+            </p>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <ScoreRing score={s.score} band={band} />
+            <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${band === 'strong' ? 'badge-strong' : band === 'moderate' ? 'badge-moderate' : 'badge-skip'}`}>
+              {band === 'strong' ? 'Strong' : band === 'moderate' ? 'Worth a look' : 'Probably skip'}
+            </span>
+          </div>
+        </div>
+
+        <p className="text-sm mt-2">
+          <span className="font-semibold">{formatSalary(sal)}</span>
+          {sal.label === 'Market est.' && (
+            <>
+              {' '}
+              <a className="underline text-xs" style={{ color: '#38bdf8' }} href={sal.source_url ?? undefined} target="_blank" rel="noreferrer">
+                verify on Levels.fyi
+              </a>
+            </>
+          )}
+          {' · '}
+          <span className={age.stale ? 'font-semibold' : ''} style={age.stale ? { color: '#f5b041' } : undefined}>{age.label}</span>
+          {age.stale && ' — likely closed, apply only if it still excites you'}
+        </p>
+        <p className="text-dim text-xs mt-1">
+          Checked {fmtDate(job.fetched_at)} · Source: Remotive → employer career page
+        </p>
+        {sponsor === 'no-sponsorship' && <p className="text-xs mt-1 font-semibold" style={{ color: '#f5b041' }}>Posting states no sponsorship.</p>}
+        {sponsor === 'mentions' && <p className="text-xs mt-1 font-semibold" style={{ color: '#4ade80' }}>Posting mentions sponsorship.</p>}
+
+        <div className="mt-3">
+          <p className="text-xs font-bold tracking-wide mb-1.5">WHY THIS MATCHES</p>
+          <ul className="text-sm space-y-1">
+            {s.reasons.map((r, i) => (
+              <li key={i} className="text-dim">• {r}</li>
+            ))}
+          </ul>
+        </div>
+        {s.matched.length > 0 && (
+          <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
+            <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
+            {s.matched.map((m) => (
+              <span key={m} className="stat-chip">{m}</span>
+            ))}
+          </p>
+        )}
+        {s.missing.length > 0 && (
+          <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
+            <span className="font-bold" style={{ color: '#f5b041' }}>Missing:</span>
+            {s.missing.map((m) => (
+              <span key={m} className="stat-chip">{m}</span>
+            ))}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 mt-4">
+          <button className="btn-primary text-sm" disabled={tailoringId === s.job_id || !cv} onClick={() => handleTailor(s)}>
+            {tailoringId === s.job_id ? 'Tailoring…' : 'Tailor resume + cover letter'}
+          </button>
+          <a className="btn-ghost text-sm" href={job.url} target="_blank" rel="noreferrer">
+            View posting
+          </a>
+          <button className="btn-ghost text-sm" onClick={() => onOpenReferral(s.job_id)}>
+            Referral
+          </button>
+          {s.dismissed ? (
+            <button className="btn-ghost text-sm" onClick={() => handleDismiss(s, false)}>
+              Restore
+            </button>
+          ) : (
+            <button className="btn-ghost text-sm" onClick={() => handleDismiss(s, true)}>
+              Dismiss
+            </button>
+          )}
+        </div>
+        <p className="text-dim text-[11px] mt-3">
+          Job via Remotive — <a className="underline" href={job.url} target="_blank" rel="noreferrer">view on Remotive</a>
+        </p>
+      </article>
+    );
+  }
 
   return (
     <div>
+      {/* Overview — command centre strip on the aurora band. */}
+      <section className="aurora-band aurora-scope p-5 mb-5 rise">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display italic text-2xl leading-tight">Your hunt, <span style={{ color: '#2dd4bf' }}>at a glance.</span></h2>
+            <p className="text-sm mt-1" style={{ color: '#c9c4b8' }}>
+              Last checked {fmtDate(lastChecked)} · {jobCount} jobs in the feed ·{' '}
+              {lastChecked ? 'freshness verified against the posting date' : 'press Refresh jobs to fill the feed'}
+            </p>
+          </div>
+          <button className="btn-primary" disabled={refreshing} onClick={handleRefresh}>
+            {refreshing ? 'Refreshing…' : 'Refresh jobs'}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">
+            <span className="live-dot inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: '#2dd4bf' }} />
+            {strongCount} strong {strongCount === 1 ? 'match' : 'matches'} (70+)
+          </span>
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">{active.length} in your feed</span>
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">{scores.filter((s) => s.dismissed).length} dismissed</span>
+          <span className="glass-chip text-xs px-3 py-1.5">
+            Alerts on for: {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'no target roles yet — set them in Settings'}
+          </span>
+        </div>
+        {topMatch && <div className="mt-4">{jobCard(topMatch, true)}</div>}
+      </section>
+
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <h2 className="text-xl font-bold mr-auto">Your matches</h2>
         {(['all', 'strong', 'skip', 'dismissed'] as Filter[]).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold border ${filter === f ? 'tab-active border' : 'border-transparent text-dim'}`}
+            className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${filter === f ? 'tab-active border' : 'border-transparent text-dim'}`}
           >
             {f === 'all' ? 'All' : f === 'strong' ? 'Strong (70+)' : f === 'skip' ? 'Probably skip' : 'Dismissed'}
           </button>
         ))}
-        <button className="btn-primary" disabled={refreshing} onClick={handleRefresh}>
-          {refreshing ? 'Refreshing…' : 'Refresh jobs'}
+        <button
+          onClick={() => setRemoteOnly((v) => !v)}
+          className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${remoteOnly ? 'tab-active border' : 'border-transparent text-dim'}`}
+        >
+          Remote only
+        </button>
+        <button
+          onClick={() => setHideStale((v) => !v)}
+          className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${hideStale ? 'tab-active border' : 'border-transparent text-dim'}`}
+        >
+          Hide stale (45+ days)
         </button>
       </div>
 
-      {notice && <p className="text-sm text-sky-200 bg-sky-500/10 border border-sky-400/30 rounded-xl p-3 mb-4">{notice}</p>}
+      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       {!cv && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">
@@ -167,78 +359,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {visible.map((s) => {
-          const job = s.job!;
-          const age = postingAge(job.published_at);
-          const sponsor = sponsorshipSignal(job.description);
-          const sal = salaryInfo(job);
-          const band = s.score >= 70 ? 'strong' : s.score >= 50 ? 'moderate' : 'skip';
-          return (
-            <article key={s.id} className="glass rounded-2xl p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-lg leading-snug">{job.title}</h3>
-                  <p className="text-dim text-sm">
-                    {job.company} · {job.location || 'Location not listed'}
-                    {job.remote ? ' · Remote' : ''}
-                  </p>
-                </div>
-                <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border ${band === 'strong' ? 'badge-strong' : band === 'moderate' ? 'badge-moderate' : 'badge-skip'}`}>
-                  {s.score}/100 · {band === 'strong' ? 'Strong' : band === 'moderate' ? 'Worth a look' : 'Probably skip'}
-                </span>
-              </div>
-
-              <p className="text-sm mt-2">
-                <span className="font-semibold">{formatSalary(sal)}</span>
-                {sal.label === 'Market est.' && (
-                  <>
-                    {' '}
-                    <a className="text-sky-300 underline text-xs" href={sal.source_url ?? undefined} target="_blank" rel="noreferrer">
-                      verify on Levels.fyi
-                    </a>
-                  </>
-                )}
-                {' · '}
-                <span className={age.stale ? 'text-amber-300' : ''}>{age.label}</span>
-                {age.stale && ' — likely closed, apply only if it still excites you'}
-              </p>
-              {sponsor === 'no-sponsorship' && <p className="text-amber-300 text-xs mt-1">Posting states no sponsorship.</p>}
-              {sponsor === 'mentions' && <p className="text-emerald-300 text-xs mt-1">Posting mentions sponsorship.</p>}
-
-              <ul className="text-sm mt-3 space-y-1">
-                {s.reasons.map((r, i) => (
-                  <li key={i} className="text-dim">• {r}</li>
-                ))}
-              </ul>
-              {s.matched.length > 0 && <p className="text-xs mt-2 text-emerald-300">Matched: {s.matched.join(', ')}</p>}
-              {s.missing.length > 0 && <p className="text-xs mt-1 text-amber-300">Missing: {s.missing.join(', ')}</p>}
-
-              <div className="flex flex-wrap gap-2 mt-4">
-                <button className="btn-primary text-sm" disabled={tailoringId === s.job_id || !cv} onClick={() => handleTailor(s)}>
-                  {tailoringId === s.job_id ? 'Tailoring…' : 'Tailor resume + cover letter'}
-                </button>
-                <a className="btn-ghost text-sm" href={job.url} target="_blank" rel="noreferrer">
-                  View posting
-                </a>
-                <button className="btn-ghost text-sm" onClick={() => onOpenReferral(s.job_id)}>
-                  Referral
-                </button>
-                {s.dismissed ? (
-                  <button className="btn-ghost text-sm" onClick={() => handleDismiss(s, false)}>
-                    Restore
-                  </button>
-                ) : (
-                  <button className="btn-ghost text-sm" onClick={() => handleDismiss(s, true)}>
-                    Dismiss
-                  </button>
-                )}
-              </div>
-              <p className="text-dim text-[11px] mt-3">
-                Job via Remotive — <a className="underline" href={job.url} target="_blank" rel="noreferrer">view on Remotive</a>
-              </p>
-            </article>
-          );
-        })}
+        {visible.map((s) => jobCard(s, false))}
       </div>
     </div>
   );

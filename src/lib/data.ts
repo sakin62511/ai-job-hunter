@@ -5,7 +5,6 @@
 
 import { supabase, callFunction } from './supabase';
 import { scoreJob } from './scoring';
-import { fetchRemotiveJobs, remotiveToJob } from './remotive';
 import type { Job, JobScore, MasterCv } from './types';
 
 export async function loadScores(userId: string): Promise<JobScore[]> {
@@ -42,21 +41,31 @@ export async function rescoreAll(userId: string, cv: MasterCv, targetRoles: stri
 }
 
 /**
- * Refresh jobs. Prefers the server Edge Function `fetch-jobs` (respects
- * Remotive's max ~4 calls/day and upserts server-side). Falls back to a
- * direct client fetch + upsert when the function is not deployed yet.
+ * Refresh jobs. Server-only: the `fetch-jobs` Edge Function upserts with
+ * the service role (Remotive terms: max ~4 fetches/day, enforced by the
+ * function's 6-hour skip). There is deliberately NO client-side fallback
+ * that writes to `jobs` — authenticated users have no INSERT policy on
+ * that table, so the old fallback always failed with
+ * "permission denied for table jobs" and left the feed frozen. If the
+ * function is unreachable, the error is surfaced honestly and the stored
+ * jobs stay usable.
  */
 export async function refreshJobs(userId: string, targetRoles: string[]): Promise<{ fetched: number; via: string }> {
-  try {
-    const res = await callFunction<{ fetched: number }>('fetch-jobs', { search: targetRoles[0] ?? '' });
-    return { fetched: res.fetched ?? 0, via: 'server' };
-  } catch {
-    const raw = await fetchRemotiveJobs({ limit: 50, search: targetRoles[0] });
-    const mapped = raw.map(remotiveToJob);
-    const { error } = await supabase.from('jobs').upsert(mapped, { onConflict: 'external_id' });
-    if (error) throw new Error(error.message);
-    return { fetched: mapped.length, via: 'client-fallback' };
-  }
+  const res = await callFunction<{ fetched: number; skipped?: string }>('fetch-jobs', { search: targetRoles[0] ?? '' });
+  return { fetched: res.fetched ?? 0, via: res.skipped ? `server (skipped: ${res.skipped})` : 'server' };
+}
+
+/** Feed freshness for the dashboard header: newest fetch + job count. */
+export async function getJobsFreshness(): Promise<{ lastFetchedAt: string | null; jobCount: number }> {
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('fetched_at')
+    .order('fetched_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const { count } = await supabase.from('jobs').select('id', { count: 'exact', head: true });
+  return { lastFetchedAt: (data as { fetched_at: string } | null)?.fetched_at ?? null, jobCount: count ?? 0 };
 }
 
 /** Check the server-enforced tailoring limits before creating a packet. */

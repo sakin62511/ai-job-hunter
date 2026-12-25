@@ -134,6 +134,38 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
     }
   }
 
+  // After sign-up: verify there is actually a session before entering the
+  // app. The old code called onAuthed blindly, so when Supabase had email
+  // confirmation ON (sign-up returns a user but NO session) the app just
+  // dropped the user back at the sign-in screen with no explanation.
+  const [continueError, setContinueError] = useState<string | null>(null);
+
+  async function handleContinueAfterSignup() {
+    setContinueError(null);
+    setBusy(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        onAuthed();
+        return;
+      }
+      // No session yet — try signing in with the credentials just created.
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setContinueError(
+          'Your account was created, but there is no active session yet. ' +
+            (error.message.toLowerCase().includes('confirm')
+              ? 'Confirm your email first (check your inbox for the confirmation link), then sign in.'
+              : `Sign-in failed: ${error.message} — use the Sign in tab with the password you just chose.`)
+        );
+        return;
+      }
+      onAuthed();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // Recovery-code gate: shown once after sign-up. No way past it without
   // ticking "I saved this code" — there is no email reset.
   if (pendingCode) {
@@ -151,8 +183,9 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
           <input type="checkbox" checked={savedCode} onChange={(e) => setSavedCode(e.target.checked)} className="mt-1" />
           <span>I saved this code — no email reset, without it I cannot get back in.</span>
         </label>
-        <button className="btn-primary w-full mt-4" disabled={!savedCode} onClick={onAuthed}>
-          Continue to the app
+        {continueError && <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>{continueError}</p>}
+        <button className="btn-primary w-full mt-4" disabled={!savedCode || busy} onClick={handleContinueAfterSignup}>
+          {busy ? 'Checking session…' : 'Continue to the app'}
         </button>
       </div>
     );
@@ -202,7 +235,7 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
         </>
       )}
 
-      {error && <p className="text-red-300 text-sm mb-3">{error}</p>}
+      {error && <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>{error}</p>}
 
       <button
         className="btn-primary w-full"

@@ -10,12 +10,37 @@ export interface Profile {
   email: string;
   full_name: string | null;
   is_owner: boolean;
+  /** Admin flag. Server-enforced: true only for sakin62511@gmail.com, and
+   *  is_admin() additionally requires {"role":"admin"} in app_metadata. */
+  is_admin: boolean;
   trial_started_at: string | null;
   trial_ends_at: string | null;
   target_roles: string[];
   target_locations: string[];
   salary_floor: number | null;
   onboarding_done: boolean;
+  created_at: string;
+}
+
+/** Read-only workspace stats from the admin_stats() RPC (admin + MFA only). */
+export interface AdminStats {
+  users: number;
+  admins: number;
+  cvs: number;
+  jobs: number;
+  scores: number;
+  applications: number;
+  by_stage: Record<string, number>;
+  last_job_fetch: string | null;
+}
+
+/** One row from the admin_users() RPC (email + plan + dates only). */
+export interface AdminUser {
+  id: string;
+  email: string;
+  full_name: string | null;
+  plan: string;
+  is_admin: boolean;
   created_at: string;
 }
 

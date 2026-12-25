@@ -82,7 +82,7 @@ export default function Settings({ userId, profile, onSignOut }: Props) {
   return (
     <div className="max-w-2xl">
       <h2 className="text-xl font-bold mb-4">Settings</h2>
-      {notice && <p className="text-sm text-sky-200 bg-sky-500/10 border border-sky-400/30 rounded-xl p-3 mb-4">{notice}</p>}
+      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       <section className="glass rounded-2xl p-5 mb-4">
         <h3 className="font-bold">Account</h3>
@@ -102,7 +102,7 @@ export default function Settings({ userId, profile, onSignOut }: Props) {
       <section className="glass rounded-2xl p-5 mb-4">
         <h3 className="font-bold">Gmail sync</h3>
         {!profile.is_owner ? (
-          <p className="text-sm mt-2 bg-white/5 border border-white/15 rounded-xl p-3">
+          <p className="text-sm mt-2 rounded-xl p-3" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
             Gmail sync is available to the workspace owner only. You are signed in as a member, so this toggle is
             disabled — the server refuses sync requests from non-owners as well.
           </p>

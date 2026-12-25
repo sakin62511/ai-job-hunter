@@ -63,22 +63,22 @@ export default function ReferralPanel({ jobId, userName, onClose }: Props) {
             {links && (
               <ul className="mt-4 space-y-2 text-sm">
                 <li>
-                  <a className="text-sky-300 underline" href={links.hiringManagerSearch} target="_blank" rel="noreferrer">
+                  <a className="underline" style={{ color: 'var(--accent)' }} href={links.hiringManagerSearch} target="_blank" rel="noreferrer">
                     Search LinkedIn: hiring manager at {job.company}
                   </a>
                 </li>
                 <li>
-                  <a className="text-sky-300 underline" href={links.recruiterSearch} target="_blank" rel="noreferrer">
+                  <a className="underline" style={{ color: 'var(--accent)' }} href={links.recruiterSearch} target="_blank" rel="noreferrer">
                     Search LinkedIn: recruiter / talent acquisition at {job.company}
                   </a>
                 </li>
                 <li>
-                  <a className="text-sky-300 underline" href={links.teamSearch} target="_blank" rel="noreferrer">
+                  <a className="underline" style={{ color: 'var(--accent)' }} href={links.teamSearch} target="_blank" rel="noreferrer">
                     Search LinkedIn: {job.title} team at {job.company}
                   </a>
                 </li>
                 <li>
-                  <a className="text-sky-300 underline" href={links.linkedInCompany} target="_blank" rel="noreferrer">
+                  <a className="underline" style={{ color: 'var(--accent)' }} href={links.linkedInCompany} target="_blank" rel="noreferrer">
                     {job.company} on LinkedIn
                   </a>
                 </li>

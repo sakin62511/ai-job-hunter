@@ -14,10 +14,11 @@ import CVBuilder from './components/CVBuilder';
 import Pricing from './components/Pricing';
 import Settings from './components/Settings';
 import ReferralPanel from './components/ReferralPanel';
+import AdminPanel from './components/AdminPanel';
 import VoiceButton from './components/VoiceButton';
 import type { VoiceIntent } from './lib/voice';
 
-type Tab = 'dashboard' | 'tracker' | 'cv' | 'pricing' | 'settings';
+type Tab = 'dashboard' | 'tracker' | 'cv' | 'pricing' | 'settings' | 'admin';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Matches' },
@@ -26,6 +27,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'pricing', label: 'Pricing' },
   { id: 'settings', label: 'Settings' },
 ];
+// The Admin tab is appended only for the admin profile — cosmetic only;
+// the panel's data is gated server-side (is_admin + MFA), never by this tab.
 
 export default function App() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -38,7 +41,9 @@ export default function App() {
   const [trackerKey, setTrackerKey] = useState(0);
   const [voiceSignal, setVoiceSignal] = useState<{ kind: 'refresh' | 'tailor-best'; nonce: number } | null>(null);
   const [voiceLang, setVoiceLang] = useState(() => localStorage.getItem('ajh-voice-lang') ?? 'auto');
-  const [light, setLight] = useState(() => localStorage.getItem('ajh-theme') === 'light');
+  // Premium LIGHT interface first (dark mode is the option, not the
+  // default). Stored choice wins; a fresh visitor gets light.
+  const [light, setLight] = useState(() => localStorage.getItem('ajh-theme') !== 'dark');
 
   useEffect(() => {
     document.body.classList.toggle('light', light);
@@ -169,7 +174,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="w-full">
-          {authError && <p className="text-red-300 text-sm text-center mb-4">{authError}</p>}
+          {authError && <p className="text-sm text-center mb-4" style={{ color: 'var(--red)' }}>{authError}</p>}
           <AuthPanel onAuthed={bootstrap} />
           <p className="text-center text-dim text-xs mt-4">
             Job matches with proof — never invented, never auto-sent. First month free, no card required.
@@ -181,25 +186,27 @@ export default function App() {
 
   const trialEnds = profile.trial_ends_at ? new Date(profile.trial_ends_at) : null;
   const trialExpired = trialEnds ? trialEnds.getTime() <= Date.now() : false;
+  const tabs = profile.is_admin ? [...TABS, { id: 'admin' as Tab, label: 'Admin' }] : TABS;
 
   return (
     <div className="min-h-screen">
-      <header className="glass sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+      <header className="sticky top-3 z-30 px-4">
+        <div className="glass-nav rounded-2xl max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
           <span className="font-bold text-lg">🔍 AI Job Hunter</span>
           <span className="text-dim text-xs hidden sm:inline">Job matches with proof</span>
           <span className="ml-auto" />
+          {profile.is_admin && <span className="admin-badge hidden sm:inline">Admin · Sakin</span>}
           <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => setLight((v) => !v)}>
             {light ? '🌙 Dark' : '☀️ Light'}
           </button>
           <span className="text-dim text-xs hidden md:inline">{profile.email}</span>
         </div>
-        <nav className="max-w-6xl mx-auto px-4 pb-3 flex flex-wrap gap-2">
-          {TABS.map((t) => (
+        <nav className="max-w-6xl mx-auto pt-3 flex flex-wrap gap-2">
+          {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold border ${tab === t.id ? 'tab-active border' : 'border-transparent text-dim'}`}
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${tab === t.id ? 'tab-active border' : 'border-transparent text-dim'}`}
             >
               {t.label}
             </button>
@@ -244,6 +251,7 @@ export default function App() {
             {tab === 'cv' && <CVBuilder userId={userId} profile={profile} cv={cv} onSaved={setCv} />}
             {tab === 'pricing' && <Pricing profile={profile} />}
             {tab === 'settings' && <Settings userId={userId} profile={profile} onSignOut={handleSignOut} />}
+            {tab === 'admin' && profile.is_admin && <AdminPanel profile={profile} />}
           </>
         )}
       </main>

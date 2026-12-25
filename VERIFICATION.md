@@ -128,3 +128,50 @@ deploy/
   .github/workflows/daily-jobs.yml   ← daily refresh + heartbeat
   dist/                      ← production build output (rebuilt; safe to deploy)
 ```
+
+---
+
+## 26 Dec 2026 — admin lock, redesign, PWA, three test fixes
+
+Branch: `admin-lock-redesign-pwa`. Nothing was deployed; nothing touched
+the live database. Verified locally only.
+
+### Build — PASSES
+- `npm run build` (`tsc -b && vite build`) — **passes, exit 0** (479 modules).
+  Two TypeScript errors found and fixed during the build, both in
+  `AdminPanel.tsx` MFA code: the supabase-js `listFactors` `totp` array is
+  typed verified-only (the mixed list is `data.all`), and the factor field
+  is `factor_type`, not `factorType`.
+- `vite preview` serves: `/` → **200**, `/manifest.webmanifest` → **200**,
+  `/sw.js` → **200**, `/offline.html` → **200**, all four icons → **200**,
+  `/favicon.svg` → **200**. `dist/index.html` links the manifest and the
+  apple-touch-icon; the built CSS contains `aurora-band`, `glass-match`,
+  `glass-nav`; the built JS contains `TOP MATCH TODAY`, `WHY THIS MATCHES`,
+  `admin_stats`, `Hide stale`, `Remote only`.
+
+### Engine smoke tests — ALL PASS
+- `esbuild scripts/smoke-test.ts --bundle … && node /tmp/smoke-test.mjs` —
+  **ALL SMOKE TESTS PASSED**, including 6 new CV-parsing assertions
+  (heading parse, skills from lexicon, summary not the whole CV, no-headings
+  fallback, `extractSkills`). One failure found and fixed during testing:
+  a pre-heading line with a year range was classified as Summary instead of
+  Experience; year ranges now route to Experience first.
+
+### SQL — structure-checked, NOT executed against live Supabase
+- `supabase/schema.sql` ADMIN LOCK section: `$$` quoting balanced (32),
+  parentheses/brackets balanced, `is_admin` column added before first use.
+  No live run was possible (no Supabase token in this task, and the live
+  database must not be changed from here). Apply in the SQL editor per
+  `supabase/admin-bootstrap.md`, then run its negative tests.
+- `fetch-jobs` Edge Function change (accept a signed-in user's JWT as well
+  as the cron secret) is code-only until redeployed.
+
+### NOT verified (needs the owner + live deploy)
+- Admin RPCs against a real database (role, MFA gate, negative tests).
+- In-app refresh through the redeployed function (the 401 → permission
+  denied chain is fixed in code; the live path needs steps 1–5 in the
+  README's 26 Dec section).
+- PWA install prompt on a real Android/iPhone (manifest + SW serve
+  correctly; install UX was not exercised on a device).
+- The redesigned dashboard rendered in a real browser session (no live
+  browser in this task) — build + bundle + preview checks only.

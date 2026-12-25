@@ -2,13 +2,17 @@
 // matches, not an empty board. Step 1: paste CV (or open the builder).
 // Step 2: target roles + locations. Step 3: auto-refresh jobs + score them,
 // then the dashboard opens with matches already ranked.
+// Fault-fix #2 (26 Dec): the Step 1 CV is saved the moment the user leaves
+// Step 1 — never only at finish, and never lost when they open the CV
+// builder instead. Sections are parsed for real (headings + skill
+// lexicon), not dumped into Summary + Experience.
 
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { fetchRemotiveJobs, remotiveToJob } from '../lib/remotive';
 import { scoreJob } from '../lib/scoring';
-import { assembleCvText } from '../lib/pdf';
-import type { CvSection, Job, Profile } from '../lib/types';
+import { parseCvText } from '../lib/cv-parse';
+import { refreshJobs } from '../lib/data';
+import type { Job, Profile } from '../lib/types';
 
 interface Props {
   userId: string;
@@ -36,10 +40,7 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
     if (pErr) throw new Error(pErr.message);
 
     if (cvText.trim().length >= 50) {
-      const sections: CvSection[] = [
-        { id: 's1', kind: 'summary', title: 'Summary', body: cvText.trim().split('\n').slice(0, 3).join('\n') },
-        { id: 's2', kind: 'experience', title: 'Experience', body: cvText.trim() },
-      ];
+      const sections = parseCvText(cvText.trim());
       const { error: cvErr } = await supabase.from('master_cvs').upsert(
         { user_id: userId, raw_text: cvText.trim(), sections, version: 1 },
         { onConflict: 'user_id' }
@@ -49,6 +50,34 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
     return { roleList, cvText: cvText.trim() };
   }
 
+  /** Save the Step 1 CV right now, so it survives leaving Step 1. */
+  async function saveCvNow() {
+    if (cvText.trim().length < 50) return;
+    const { error } = await supabase.from('master_cvs').upsert(
+      { user_id: userId, raw_text: cvText.trim(), sections: parseCvText(cvText.trim()), version: 1 },
+      { onConflict: 'user_id' }
+    );
+    if (error) throw new Error(error.message);
+  }
+
+  /** Open the CV builder: the pasted CV is saved first, and onboarding is
+   *  marked done in the DB (the old code only flipped local state, so a
+   *  reload dropped the user back into onboarding with no CV saved). */
+  async function openBuilder() {
+    setError(null);
+    setBusy(true);
+    try {
+      await saveProfileAndCv();
+      const { error } = await supabase.from('profiles').update({ onboarding_done: true }).eq('id', userId);
+      if (error) throw new Error(error.message);
+      onOpenBuilder();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function finish() {
     setError(null);
     setBusy(true);
@@ -56,19 +85,22 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
       setStatus('Saving your profile…');
       const { roleList } = await saveProfileAndCv();
 
-      setStatus('Fetching today’s remote jobs from Remotive…');
+      setStatus('Fetching today’s remote jobs…');
       let jobs: Job[] = [];
       try {
-        const raw = await fetchRemotiveJobs({ limit: 50, search: roleList[0] });
-        const mapped = raw.map(remotiveToJob);
-        const { data, error } = await supabase.from('jobs').upsert(mapped, { onConflict: 'external_id' }).select();
+        // Server-side refresh only: the client may not write to `jobs`
+        // (RLS forbids it) — the old direct upsert always failed with
+        // "permission denied for table jobs" and aborted onboarding.
+        await refreshJobs(userId, roleList);
+        const { data, error } = await supabase.from('jobs').select('*').order('published_at', { ascending: false }).limit(50);
         if (error) throw error;
         jobs = (data ?? []) as Job[];
       } catch (e) {
-        // Offline / function not deployed yet: keep going with an empty feed
-        // and let the scheduled Edge Function fill it later.
-        setStatus('Job fetch failed — your matches will appear when the daily refresh runs. Continuing…');
-        jobs = [];
+        // Refresh unavailable: keep going with whatever is stored and let
+        // the scheduled daily refresh fill the feed later.
+        setStatus(`Job fetch failed (${(e as Error).message}) — your matches will appear when the daily refresh runs. Continuing…`);
+        const { data } = await supabase.from('jobs').select('*').order('published_at', { ascending: false }).limit(50);
+        jobs = (data ?? []) as Job[];
       }
 
       setStatus('Scoring matches against your CV…');
@@ -124,15 +156,30 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
             Your CV is the single source of truth. Tailoring only ever uses what is in here — nothing is invented.
           </p>
           <div className="flex gap-2 mt-4">
-            <button className="btn-primary" disabled={cvText.trim().length < 50} onClick={() => setStep(2)}>
-              Continue
+            <button
+              className="btn-primary"
+              disabled={cvText.trim().length < 50 || busy}
+              onClick={async () => {
+                setError(null);
+                setBusy(true);
+                try {
+                  await saveCvNow();
+                  setStep(2);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Saving…' : 'Continue'}
             </button>
-            <button className="btn-ghost" onClick={onOpenBuilder}>
+            <button className="btn-ghost" disabled={busy} onClick={openBuilder}>
               Build it in the CV builder instead
             </button>
           </div>
           {cvText.trim().length > 0 && cvText.trim().length < 50 && (
-            <p className="text-red-300 text-xs mt-2">Paste a bit more — at least a few lines of experience.</p>
+            <p className="text-xs mt-2" style={{ color: 'var(--red)' }}>Paste a bit more — at least a few lines of experience.</p>
           )}
         </>
       )}
@@ -158,8 +205,8 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
             Ready. We will fetch today’s remote jobs, score each one against your CV with reasons, and open your
             ranked matches.
           </p>
-          {status && <p className="text-sky-300 text-sm mt-3">{status}</p>}
-          {error && <p className="text-red-300 text-sm mt-3">{error}</p>}
+          {status && <p className="text-sm mt-3" style={{ color: 'var(--accent)' }}>{status}</p>}
+          {error && <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>{error}</p>}
           <div className="flex gap-2 mt-4">
             <button className="btn-ghost" onClick={() => setStep(2)}>Back</button>
             <button className="btn-primary" disabled={busy} onClick={finish}>

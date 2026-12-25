@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import type { CvSection, MasterCv, Profile } from '../lib/types';
 import { assembleCvText, checkPdf, downloadCvPdf } from '../lib/pdf';
 import { rescoreAll } from '../lib/data';
-import { splitBullets } from '../lib/text';
+import { parseCvText } from '../lib/cv-parse';
 // pdf.js for .pdf CV uploads (text extraction only, runs locally).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let pdfjs: any = null;
@@ -63,15 +63,10 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
       setNotice('Paste a bit more first — at least a few lines of experience.');
       return;
     }
-    const lines = splitBullets(paste);
-    const summary = lines.slice(0, 2).join('\n');
-    setSections([
-      { id: 'summary', kind: 'summary', title: 'Summary', body: summary },
-      { id: 'experience', kind: 'experience', title: 'Experience', body: paste.trim() },
-      { id: 'education', kind: 'education', title: 'Education', body: '' },
-      { id: 'skills', kind: 'skills', title: 'Skills', body: '' },
-      { id: 'links', kind: 'links', title: 'Links', body: '' },
-    ]);
+    // Parse into real sections (headings + skill lexicon) — the old code
+    // dumped the whole CV into Summary + Experience and left Skills and
+    // Education empty.
+    setSections(parseCvText(paste.trim()));
     setShowPaste(false);
     setNotice('Filled from your pasted CV — edit any section below, then save.');
   }
@@ -152,7 +147,7 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
     <div className="grid gap-6 lg:grid-cols-2">
       <div>
         <h2 className="text-xl font-bold mb-4">CV Builder</h2>
-        {notice && <p className="text-sm text-sky-200 bg-sky-500/10 border border-sky-400/30 rounded-xl p-3 mb-4">{notice}</p>}
+        {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
         {showPaste && (
           <div className="glass rounded-2xl p-4 mb-4">

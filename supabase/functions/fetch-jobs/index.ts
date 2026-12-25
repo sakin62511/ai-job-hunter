@@ -196,19 +196,35 @@ async function fetchWorkable(account: string): Promise<JobRow[]> {
 
 Deno.serve(async (req) => {
   try {
-    // Optional shared-secret guard: set CRON_SECRET as an Edge Function
-    // secret and send it as x-cron-secret from the scheduler. If unset,
-    // the function is open (dev only — set it before going public).
+    // Who is calling? Either a signed-in user (their JWT, sent by
+    // supabase.functions.invoke) or the daily scheduler (x-cron-secret).
+    // The old code accepted ONLY the cron secret, so every in-app
+    // "Refresh jobs" tap got a 401 — and the client then fell back to a
+    // direct insert into `jobs`, which RLS forbids ("permission denied
+    // for table jobs"). Both callers are rate-limited by the 6h skip
+    // below; writes still happen only with the service role, server-side.
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    let callerIsUser = false;
+    const authHeader = req.headers.get('authorization');
+    if (authHeader?.toLowerCase().startsWith('bearer ') && anonKey) {
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data } = await userClient.auth.getUser();
+      callerIsUser = Boolean(data.user);
+    }
     const cronSecret = Deno.env.get('CRON_SECRET');
-    if (cronSecret && req.headers.get('x-cron-secret') !== cronSecret) {
-      return new Response(JSON.stringify({ error: 'Unauthorized.' }), {
+    const cronOk = cronSecret ? req.headers.get('x-cron-secret') === cronSecret : true;
+    if (!callerIsUser && !cronOk) {
+      return new Response(JSON.stringify({ error: 'Unauthorized. Sign in, or send the scheduler secret.' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       });
     }
 
     const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
+      supabaseUrl,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 

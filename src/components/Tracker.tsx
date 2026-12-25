@@ -32,6 +32,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
   const [selected, setSelected] = useState<Application | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showDismissed, setShowDismissed] = useState(false);
+  const [view, setView] = useState<'kanban' | 'table'>('kanban');
 
   async function load() {
     setLoading(true);
@@ -103,8 +104,22 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
 
   return (
     <div>
-      <h2 className="text-xl font-bold mb-4">Tracker</h2>
-      {notice && <p className="text-sm text-sky-200 bg-sky-500/10 border border-sky-400/30 rounded-xl p-3 mb-4">{notice}</p>}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <h2 className="text-xl font-bold mr-auto">Tracker</h2>
+        <span className="text-dim text-sm hidden sm:inline">
+          {active.length} active · {dueFollowUps.length} follow-up{dueFollowUps.length === 1 ? '' : 's'} due
+        </span>
+        {(['kanban', 'table'] as const).map((v) => (
+          <button
+            key={v}
+            onClick={() => setView(v)}
+            className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${view === v ? 'tab-active border' : 'border-transparent text-dim'}`}
+          >
+            {v === 'kanban' ? 'Kanban' : 'Table'}
+          </button>
+        ))}
+      </div>
+      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       {dueFollowUps.length > 0 && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">
@@ -121,6 +136,34 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
         </div>
       )}
 
+      {view === 'table' && active.length > 0 && (
+        <div className="glass rounded-2xl p-2 overflow-x-auto">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead>
+              <tr className="text-left text-dim text-xs">
+                <th className="px-3 py-2 font-semibold">Job</th>
+                <th className="px-3 py-2 font-semibold">Company</th>
+                <th className="px-3 py-2 font-semibold">Stage</th>
+                <th className="px-3 py-2 font-semibold">ATS</th>
+                <th className="px-3 py-2 font-semibold">Follow-up</th>
+              </tr>
+            </thead>
+            <tbody>
+              {active.map((a) => (
+                <tr key={a.id} className="border-t border-[var(--border)] hover:bg-[var(--surface-2)] cursor-pointer" onClick={() => setSelected(a)}>
+                  <td className="px-3 py-2.5 font-semibold">{a.job?.title}</td>
+                  <td className="px-3 py-2.5 text-dim">{a.job?.company}</td>
+                  <td className="px-3 py-2.5"><span className="stat-chip">{STAGES.find((s) => s.id === a.stage)?.label}</span></td>
+                  <td className="px-3 py-2.5 font-mono-num">{a.ats_score ?? '—'}/100</td>
+                  <td className="px-3 py-2.5 text-dim">{a.follow_up_due ? new Date(a.follow_up_due).toLocaleDateString() : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {view === 'kanban' && (
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {STAGES.map((stage) => {
           const list = active.filter((a) => a.stage === stage.id);
@@ -132,12 +175,12 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
               </h3>
               <div className="space-y-2">
                 {list.map((a) => (
-                  <button key={a.id} onClick={() => setSelected(a)} className="w-full text-left bg-white/5 hover:bg-white/10 rounded-xl p-3 border border-white/10">
+                  <button key={a.id} onClick={() => setSelected(a)} className="w-full text-left rounded-xl p-3 border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--tint)]">
                     <p className="font-semibold text-sm">{a.job?.title}</p>
                     <p className="text-dim text-xs">
                       {a.job?.company} · ATS {a.ats_score ?? '—'}/100 (heuristic)
                     </p>
-                    {a.flagged_claims.length > 0 && <p className="text-amber-300 text-xs mt-1">{a.flagged_claims.length} unverified claim(s) flagged</p>}
+                    {a.flagged_claims.length > 0 && <p className="text-xs mt-1 font-semibold" style={{ color: 'var(--amber)' }}>{a.flagged_claims.length} unverified claim(s) flagged</p>}
                   </button>
                 ))}
               </div>
@@ -145,6 +188,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
           );
         })}
       </div>
+      )}
 
       <button className="btn-ghost text-sm mt-4" onClick={() => setShowDismissed((v) => !v)}>
         {showDismissed ? 'Hide dismissed' : `Dismissed (${dismissed.length})`}
@@ -153,7 +197,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
         <div className="glass rounded-2xl p-4 mt-3">
           {dismissed.length === 0 && <p className="text-dim text-sm">Nothing dismissed.</p>}
           {dismissed.map((a) => (
-            <div key={a.id} className="flex items-center justify-between py-2 border-b border-white/10 last:border-0">
+            <div key={a.id} className="flex items-center justify-between py-2 border-b border-[var(--border)] last:border-0">
               <span className="text-sm">
                 {a.job?.title} · {a.job?.company}
               </span>
@@ -167,7 +211,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
 
       {selected && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto z-50" onClick={() => setSelected(null)}>
-          <div className="glass-strong rounded-2xl p-6 max-w-2xl w-full my-8" onClick={(e) => e.stopPropagation()}>
+          <div className="glass-sheet rounded-2xl p-6 max-w-2xl w-full my-8" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-start">
               <div>
                 <h3 className="text-lg font-bold">{selected.job?.title}</h3>
@@ -182,15 +226,15 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
             </div>
 
             <h4 className="font-semibold mt-5 mb-2">Tailored resume (from your real experience only)</h4>
-            <pre className="whitespace-pre-wrap text-xs bg-black/25 rounded-xl p-3 max-h-56 overflow-y-auto">{selected.resume_text}</pre>
+            <pre className="whitespace-pre-wrap text-xs rounded-xl p-3 max-h-56 overflow-y-auto" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>{selected.resume_text}</pre>
 
             <h4 className="font-semibold mt-5 mb-2">Cover letter</h4>
-            <pre className="whitespace-pre-wrap text-xs bg-black/25 rounded-xl p-3 max-h-48 overflow-y-auto">{selected.cover_letter}</pre>
+            <pre className="whitespace-pre-wrap text-xs rounded-xl p-3 max-h-48 overflow-y-auto" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>{selected.cover_letter}</pre>
 
             {selected.flagged_claims.length > 0 && (
               <>
-                <h4 className="font-semibold mt-5 mb-2 text-amber-300">Flagged — do not claim these</h4>
-                <ul className="text-xs space-y-1 text-amber-200">
+                <h4 className="font-semibold mt-5 mb-2" style={{ color: 'var(--amber)' }}>Flagged — do not claim these</h4>
+                <ul className="text-xs space-y-1">
                   {selected.flagged_claims.map((f, i) => (
                     <li key={i}>• {f}</li>
                   ))}

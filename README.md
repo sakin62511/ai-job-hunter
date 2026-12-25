@@ -206,3 +206,77 @@ daily refresh without GitHub, create a free cron-job.org job hitting:
 - **The 6 legacy jobs from the Muse Space do NOT carry over** — the rebuild
   starts with an empty job store and re-fetches from Remotive on first run.
   The Space itself is untouched and stays the founder's private tool.
+
+---
+
+## 26 Dec 2026 — admin lock, inside redesign, PWA, three test fixes
+
+Branch: `admin-lock-redesign-pwa` (not deployed — see below).
+
+### Admin lock (server-enforced, never UI-only)
+- One admin: **Sakin <sakin62511@gmail.com>**. `profiles.is_admin` + `is_owner`
+  are true only for that Gmail — enforced by the column default, a backfill,
+  `ensure_profile`, and a `BEFORE INSERT OR UPDATE` trigger, so no client
+  can grant admin to another email.
+- `is_admin()` additionally requires the profile id to be the Supabase Auth
+  UUID **and** `{"role": "admin"}` in **app_metadata** (never `user_metadata` —
+  users can edit their own). Admin reads go through the `admin_stats()` /
+  `admin_users()` SECURITY DEFINER RPCs, which require admin **and MFA
+  (AAL2)**. The Admin tab in the UI is cosmetic; the RPCs are the lock.
+- The Admin panel (Admin tab, visible only to the admin) shows read-only
+  workspace stats + user list and enrolls a TOTP authenticator in-app.
+- **Owner step (not done by code):** `supabase/admin-bootstrap.md` — set the
+  app_metadata role with the service_role key, enroll MFA, verify the lock
+  with the negative tests, redeploy `fetch-jobs`. Until then the panel says
+  exactly which step is missing.
+
+### Inside redesign (premium LIGHT first)
+- v9 glass language: warm cream canvas, near-black ink, one teal accent,
+  coral owns the match %, Manrope / Newsreader italic / JetBrains Mono.
+  Dark mode is the option now, not the default. Glass is a component: the
+  dark aurora overview band, the top-match glass card, the floating pill
+  nav, the frosted tracker modal. Body copy and forms stay solid.
+- Dashboard (Teal / LinkedIn / Wellfound / Jobscan patterns): overview strip
+  with counts + last-checked + job alerts (target roles), score rings,
+  "Why this matches" first with matched/missing chips, salary / location /
+  remote on the card, posted-age + last-checked date per job, Remote-only
+  and Hide-stale filters.
+- Tracker: Kanban **and** table views. CV Builder and Onboarding parse a
+  pasted CV into real sections (headings + skill lexicon) instead of dumping
+  it into Summary + Experience.
+
+### PWA (free — no store accounts, no payment)
+- `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` (192 /
+  512 / maskable / apple-touch-icon). Installable standalone on
+  Android/desktop; iPhone via Share → Add to Home Screen. The service
+  worker caches the app shell + static assets only — never private CVs or
+  authenticated responses.
+
+### Three end-to-end test failures fixed
+1. **"Refresh jobs" failed with "permission denied for table jobs"** — the
+   client fell back to a direct insert into `jobs`, which RLS forbids, and
+   the Edge Function only accepted the cron secret (so every in-app tap
+   401'd). Fixed both ends: the client no longer writes to `jobs` at all,
+   and `fetch-jobs` now also accepts a signed-in user's JWT (still 6h
+   rate-limited; writes stay service-role, server-side). Needs the
+   function redeployed to take effect live.
+2. **Onboarding Step 1 CV was not saved** — it was only saved at finish,
+   and lost entirely when the user opened the CV builder (which only
+   flipped local state). Now saved the moment Step 1 is left, parsed into
+   real sections, and the builder path persists `onboarding_done` in the DB.
+3. **"Continue to the app" dropped back to sign-in** — it called the app
+   without checking for a session (no session exists when email
+   confirmation is ON). Now it verifies the session, signs in with the
+   just-created credentials if needed, and shows the exact reason inline.
+
+### What still needs the owner's Supabase token (not done here)
+1. Apply `supabase/schema.sql` (ADMIN LOCK section) in the Supabase SQL editor.
+2. Set `{"role": "admin"}` in the owner's app_metadata — see
+   `supabase/admin-bootstrap.md` (service_role key).
+3. Enroll MFA as the owner (Admin tab → Security) so the admin RPCs unlock.
+4. Redeploy the `fetch-jobs` Edge Function (`supabase functions deploy fetch-jobs`).
+5. Deploy the frontend via Cloudflare Pages from GitHub (merge the branch
+   and push — the branch was deliberately **not** pushed, so nothing went
+   live from this work).
+6. Re-run the end-to-end user test after 1–5: fresh signup → CV saved →
+   refresh works → admin tab appears for the owner only.
