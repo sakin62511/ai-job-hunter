@@ -112,7 +112,7 @@ export default function AdminPanel({ profile }: { profile: Profile }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <h2 className="text-xl font-bold mr-auto">Admin — Sakin</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight mr-auto">Admin — Sakin</h2>
         <span className="admin-badge">Admin · {profile.email}</span>
       </div>
       <p className="text-dim text-sm mb-4">

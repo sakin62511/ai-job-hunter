@@ -48,7 +48,8 @@ export default function Pricing({ profile }: { profile: Profile }) {
 
   return (
     <div>
-      <h2 className="text-xl font-bold">Pricing</h2>
+      <p className="eyebrow mb-1">First month free · No card</p>
+      <h2 className="font-display text-2xl font-bold tracking-tight">Pricing</h2>
       <p className="text-dim text-sm mt-1">
         First month free for every new user — no card required. The free plan stays generous after that (tracker,
         5 tailored applications a month, ATS score), so nobody is forced to pay to keep using the product.
@@ -69,10 +70,11 @@ export default function Pricing({ profile }: { profile: Profile }) {
 
       <div className="grid gap-4 md:grid-cols-3 mt-5">
         {PLANS.map((p) => (
-          <div key={p.id} className={`glass rounded-2xl p-5 ${p.highlight ? 'ring-2 ring-sky-400' : ''}`}>
-            <h3 className="font-bold text-lg">{p.name}</h3>
+          <div key={p.id} className={p.highlight ? 'plan-featured p-5 sm:p-6' : 'glass rounded-2xl p-5 sm:p-6'}>
+            {p.highlight && <p className="eyebrow mb-2" style={{ color: '#00c389' }}>Most popular</p>}
+            <h3 className="font-display font-bold text-lg tracking-tight">{p.name}</h3>
             <p className="mt-2">
-              <span className="text-3xl font-bold">{p.price}</span>
+              <span className="font-display text-4xl font-bold tracking-tight">{p.price}</span>
               <span className="text-dim">{p.per}</span>
             </p>
             <p className="text-dim text-xs mt-1">{p.note}</p>
@@ -81,7 +83,7 @@ export default function Pricing({ profile }: { profile: Profile }) {
                 <li key={f}>✓ {f}</li>
               ))}
             </ul>
-            <button className="btn-ghost w-full mt-5 text-sm" disabled>
+            <button className={p.highlight ? 'btn-mint w-full mt-5 text-sm' : 'btn-ghost w-full mt-5 text-sm'} disabled>
               {p.highlight ? 'Most popular — billing coming soon' : 'Billing coming soon'}
             </button>
           </div>

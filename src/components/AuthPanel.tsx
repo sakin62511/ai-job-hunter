@@ -175,13 +175,14 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
   // ticking "I saved this code" — there is no email reset.
   if (pendingCode) {
     return (
-      <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
-        <h2 className="text-xl font-bold mb-2">Save your recovery code — now</h2>
+      <div className="glass rounded-2xl p-6 max-w-lg mx-auto rise">
+        <p className="eyebrow mb-1">One last step</p>
+        <h2 className="font-display text-xl font-bold tracking-tight mb-2">Save your recovery code — now</h2>
         <p className="text-dim text-sm mb-4">
           This app has <b>no email password reset</b>. This code is the <b>only</b> way back into your account.
           It will never be shown again. Write it down or store it in a password manager.
         </p>
-        <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest text-sky-300 select-all">
+        <div className="rounded-2xl p-4 text-center font-mono text-2xl tracking-widest select-all" style={{ background: '#0a0f0d', color: '#00c389' }}>
           {pendingCode}
         </div>
         <label className="flex items-start gap-2 mt-4 text-sm cursor-pointer">
@@ -197,12 +198,17 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
   }
 
   return (
-    <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
-      <h1 className="text-2xl font-bold">AI Job Hunter</h1>
-      <p className="text-dim text-sm mt-1 mb-5">
-        Job matches with proof — never invented, never auto-sent. First month free, no card required.
-      </p>
-
+    <div className="w-full max-w-lg mx-auto">
+      <div className="text-center mb-6 rise">
+        <p className="eyebrow mb-2">AI Job Hunter</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight tracking-tight">
+          Find the job that <span className="font-serif-accent" style={{ color: 'var(--accent)' }}>fits.</span>
+        </h1>
+        <p className="text-dim text-sm mt-2">
+          Match scores with reasons, resumes that never invent, review before send.
+        </p>
+      </div>
+      <div className="glass rounded-2xl p-6 rise rise-1">
       <div className="flex gap-2 mb-5">
         {(['signin', 'signup', 'forgot'] as const).map((m) => (
           <button
@@ -254,6 +260,7 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
         5 failed sign-in attempts lock the account for 15 minutes. Your data is scoped to your account only —
         signing out shows only the sign-in screen.
       </p>
+      </div>
     </div>
   );
 }

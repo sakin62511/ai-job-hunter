@@ -10,13 +10,13 @@ import { supabase } from '../lib/supabase';
 import type { Application, ApplicationStage, MasterCv, Profile } from '../lib/types';
 import { tailorPacket } from '../lib/tailoring';
 
-const STAGES: { id: ApplicationStage; label: string }[] = [
-  { id: 'review', label: 'Review' },
-  { id: 'applied', label: 'Applied' },
-  { id: 'screening', label: 'Screening' },
-  { id: 'interview', label: 'Interview' },
-  { id: 'offer', label: 'Offer' },
-  { id: 'rejected', label: 'Rejected' },
+const STAGES: { id: ApplicationStage; label: string; dot: string }[] = [
+  { id: 'review', label: 'Review', dot: '#f5b041' },
+  { id: 'applied', label: 'Applied', dot: '#38bdf8' },
+  { id: 'screening', label: 'Screening', dot: '#a78bfa' },
+  { id: 'interview', label: 'Interview', dot: '#00c389' },
+  { id: 'offer', label: 'Offer', dot: '#e4572e' },
+  { id: 'rejected', label: 'Rejected', dot: '#94a3b8' },
 ];
 
 interface Props {
@@ -105,7 +105,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <h2 className="text-xl font-bold mr-auto">Tracker</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight mr-auto">Tracker</h2>
         <span className="text-dim text-sm hidden sm:inline">
           {active.length} active · {dueFollowUps.length} follow-up{dueFollowUps.length === 1 ? '' : 's'} due
         </span>
@@ -170,8 +170,9 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
           if (list.length === 0) return null;
           return (
             <section key={stage.id} className="glass rounded-2xl p-4">
-              <h3 className="font-bold mb-3">
-                {stage.label} <span className="text-dim text-sm">({list.length})</span>
+              <h3 className="font-display font-bold mb-3 flex items-center gap-2">
+                <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: stage.dot }} />
+                {stage.label} <span className="text-dim text-sm font-mono-num">({list.length})</span>
               </h3>
               <div className="space-y-2">
                 {list.map((a) => (
