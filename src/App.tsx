@@ -74,6 +74,7 @@ export default function App() {
         p_full_name: (user.user_metadata?.full_name as string | undefined) ?? '',
       });
       if (pErr) throw new Error(pErr.message);
+      if (!prof) throw new Error('Profile could not be loaded. Try signing in again.');
       setProfile(prof as Profile);
 
       const { data: cvData } = await supabase.from('master_cvs').select('*').eq('user_id', user.id).maybeSingle();

@@ -72,5 +72,8 @@ export async function getJobsFreshness(): Promise<{ lastFetchedAt: string | null
 export async function checkTailorLimits(userId: string) {
   const { data, error } = await supabase.rpc('can_tailor', { p_uid: userId });
   if (error) throw new Error(error.message);
+  // can_tailor returns NULL when the user has no profile/limits row yet —
+  // the caller surfaces this as a notice, it must never crash on .allowed.
+  if (!data) throw new Error('Tailor limit check returned no data. Try again in a moment.');
   return data as import('./types').TailorLimits;
 }

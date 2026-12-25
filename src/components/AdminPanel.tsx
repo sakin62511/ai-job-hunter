@@ -37,6 +37,7 @@ export default function AdminPanel({ profile }: { profile: Profile }) {
     try {
       const { data: s, error: sErr } = await supabase.rpc('admin_stats');
       if (sErr) throw new Error(sErr.message);
+      if (!s) throw new Error('Admin stats returned no data.');
       setStats(s as AdminStats);
       const { data: u, error: uErr } = await supabase.rpc('admin_users');
       if (uErr) throw new Error(uErr.message);
