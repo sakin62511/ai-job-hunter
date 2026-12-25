@@ -108,7 +108,12 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
       const code = makeRecoveryCode();
       const hash = await sha256Hex(code);
       const { error: rpcErr } = await supabase.rpc('store_recovery_code', { p_user_id: userId, p_code_hash: hash });
-      if (rpcErr) throw new Error(`Account created, but the recovery code could not be stored: ${rpcErr.message}`);
+      if (rpcErr) {
+        if (/already exists/i.test(rpcErr.message)) {
+          throw new Error('This account already has a recovery code from its first sign-up — use that code, not a new one.');
+        }
+        throw new Error(`Account created, but the recovery code could not be stored: ${rpcErr.message}`);
+      }
       setPendingCode(code);
       setSavedCode(false);
     } catch (e) {

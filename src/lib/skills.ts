@@ -18,8 +18,10 @@ export const SKILLS: string[] = [
   'power bi', 'excel', 'statistics', 'a/b testing', 'etl', 'data engineering', 'computer vision',
   // Design
   'figma', 'sketch', 'adobe xd', 'photoshop', 'illustrator', 'ui design', 'ux design', 'ux research', 'prototyping',
-  'design systems', 'user research', 'wireframing', 'interaction design', 'motion design', 'video editing', 'premiere pro',
-  'after effects', 'canva', 'branding',
+  'design systems', 'user research', 'wireframing', 'interaction design', 'motion design', 'video editing', 'video editor',
+  'premiere pro', 'premiere', 'after effects', 'capcut', 'davinci resolve', 'da vinci resolve', 'final cut pro',
+  'filmora', 'short-form video', 'video production', 'motion graphics', 'color grading', 'captions', 'subtitles',
+  'content creation', 'canva', 'branding',
   // Product / PM
   'product management', 'roadmap', 'user stories', 'product strategy', 'stakeholder management', 'prioritization',
   'jira', 'confluence', 'notion', 'analytics', 'mixpanel', 'amplitude', 'google analytics', 'seo', 'growth',

@@ -263,6 +263,11 @@ declare
   v_allowed boolean;
   v_reason text;
 begin
+  -- Read-only limits lookup, but only for your own account: without this,
+  -- anyone could read any user's plan + usage counts from their UUID.
+  if auth.uid() is null or auth.uid() <> p_uid then
+    raise exception 'Not authorized.';
+  end if;
   v_plan := public.plan_of(p_uid);
   v_trial := public.trial_active(p_uid);
   select count(*) into v_used_today from public.applications
@@ -367,9 +372,28 @@ begin
   if p_user_id <> auth.uid() then
     raise exception 'Cannot store a recovery code for another user.';
   end if;
+  -- One live code per user. The auth check above is NULL-blind: auth.uid()
+  -- is null right after sign-up, before any session exists, and the app's
+  -- own signup flow depends on that — so without this cap, anyone who
+  -- knows a user id could plant their own recovery code and take over the
+  -- account via reset-password, which accepts ANY unused code for the user.
+  if exists (select 1 from public.recovery_codes where user_id = p_user_id and used = false) then
+    raise exception 'A recovery code already exists for this user.';
+  end if;
   insert into public.recovery_codes (user_id, code_hash) values (p_user_id, p_code_hash);
 end;
 $$;
+
+-- Enforce the one-live-code cap even under races / direct inserts.
+-- Cleanup first: keep only the newest unused code per user, so the index
+-- builds on databases that already hold duplicates (e.g. double sign-ups).
+update public.recovery_codes c set used = true
+where used = false and exists (
+  select 1 from public.recovery_codes c2
+  where c2.user_id = c.user_id and c2.used = false and c2.created_at > c.created_at
+);
+create unique index if not exists recovery_codes_one_live_per_user
+  on public.recovery_codes (user_id) where (used = false);
 
 -- ============ ADMIN LOCK (26 Dec 2026) ============
 -- One immutable admin identity: Wakthi Anam Sakin <sakin62511@gmail.com>,
