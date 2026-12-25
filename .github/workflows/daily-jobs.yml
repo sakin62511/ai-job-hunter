@@ -1,0 +1,44 @@
+# Daily job refresh + Supabase heartbeat (FREE).
+# Supabase Free projects pause after 1 week without activity — this daily
+# run keeps the project awake AND fetches fresh jobs. It also respects
+# Remotive's max ~4 requests/day (the function itself skips re-fetches
+# within 6 hours).
+#
+# Setup (once, in the GitHub repo that holds this folder):
+#   Settings → Secrets and variables → Actions → New repository secret:
+#     SUPABASE_URL        https://YOUR-PROJECT-REF.supabase.co
+#     SUPABASE_ANON_KEY   your anon key (public-safe; RLS still applies)
+#     CRON_SECRET         any long random string (must match the Edge
+#                         Function secret of the same name)
+# The workflow runs at 02:07 UTC daily (~08:07 Dhaka) and can be run
+# manually from the Actions tab. Alternative with no GitHub: cron-job.org
+# (free) hitting the same two URLs on the same schedule — see README.
+
+name: Daily job refresh + heartbeat
+
+on:
+  schedule:
+    - cron: '7 2 * * *' # 02:07 UTC = 08:07 Dhaka
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call fetch-jobs Edge Function
+        run: |
+          curl -sS -X POST "${SUPABASE_URL}/functions/v1/fetch-jobs" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{"force": false}'
+      - name: Heartbeat ping (keeps the free project awake)
+        run: |
+          curl -sS "${SUPABASE_URL}/rest/v1/jobs?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -o /dev/null -w "heartbeat HTTP %{http_code}\n"
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
