@@ -17,6 +17,62 @@ const HEADINGS: { kind: CvSection['kind']; re: RegExp }[] = [
 const DEGREE_RE = /\b(bsc|msc|ba\b|ma\b|beng|meng|mba|phd|bachelor|master'?s?|degree|university|college|hsc|ssc|cgpa|gpa)\b/i;
 const YEAR_RANGE_RE = /\b(19|20)\d{2}\s*[–—-]\s*((19|20)\d{2}|present|now|current)\b/i;
 
+/**
+ * Inline section labels ("Skills: ... Experience: ... Education: ...") that
+ * can appear mid-line in a flat paste. A flat one-line CV has no line
+ * breaks, so line-level heading detection never fires — without this split
+ * the whole line is classified by its first signal (a degree match) and
+ * dumped into one section.
+ */
+const INLINE_LABEL_RE =
+  /\b(summary|profile|objective|about me|personal statement|looking for|location|address|experience|work experience|employment history|work history|professional experience|career history|education|academic background|qualifications|degrees?|skills?|technical skills?|technologies|tools and technologies|tools|core competencies|links?|contact|portfolio|online presence|social|websites?|email|phone)\s*:/gi;
+
+const INLINE_LABEL_KINDS: Record<string, CvSection['kind']> = {
+  summary: 'summary', profile: 'summary', objective: 'summary', 'about me': 'summary',
+  'personal statement': 'summary', 'looking for': 'summary', location: 'summary', address: 'summary',
+  experience: 'experience', 'work experience': 'experience', 'employment history': 'experience',
+  'work history': 'experience', 'professional experience': 'experience', 'career history': 'experience',
+  education: 'education', 'academic background': 'education', qualifications: 'education',
+  degree: 'education', degrees: 'education',
+  skill: 'skills', skills: 'skills', 'technical skill': 'skills', 'technical skills': 'skills',
+  technologies: 'skills', tools: 'skills', 'tools and technologies': 'skills', 'core competencies': 'skills',
+  link: 'links', links: 'links', contact: 'links', portfolio: 'links', 'online presence': 'links',
+  social: 'links', website: 'links', websites: 'links', email: 'links', phone: 'links',
+};
+
+function labelKind(raw: string): CvSection['kind'] | null {
+  return INLINE_LABEL_KINDS[raw.toLowerCase().replace(/\s+/g, ' ').trim()] ?? null;
+}
+
+type Segment = { text: string; forced: CvSection['kind'] | null };
+
+/** Split one line on inline "Label:" markers. Text before the first label
+ * keeps forced=null (old line-level classification); text after a label is
+ * forced into that label's section until the next label. */
+function splitInlineLabels(line: string): Segment[] {
+  const segments: Segment[] = [];
+  let pos = 0;
+  let forced: CvSection['kind'] | null = null;
+  let sawLabel = false;
+  INLINE_LABEL_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = INLINE_LABEL_RE.exec(line)) !== null) {
+    const kind = labelKind(m[1]);
+    if (!kind) continue;
+    sawLabel = true;
+    const before = line.slice(pos, m.index).trim();
+    if (before) segments.push({ text: before, forced });
+    forced = kind;
+    pos = m.index + m[0].length;
+  }
+  const tail = line.slice(pos).trim();
+  if (tail) segments.push({ text: tail, forced });
+  // A bare "Experience:" line is a heading, not an empty section — keep the
+  // label text so the heading check below can route what follows.
+  if (segments.length === 0 && sawLabel) segments.push({ text: line.trim(), forced: null });
+  return segments;
+}
+
 function isHeading(line: string): CvSection['kind'] | null {
   const clean = line.replace(/[:#*\-\s]+$/g, '').trim();
   if (clean.length > 40) return null;
@@ -37,7 +93,8 @@ export function extractSkills(text: string): string[] {
 
 /**
  * Split raw CV text into the five builder sections. Headings win when
- * present; otherwise content is classified by degree/year/skill signals;
+ * present; inline "Label:" markers split flat one-line pastes into their
+ * sections; otherwise content is classified by degree/year/skill signals;
  * the last resort is summary = first lines, experience = whole text.
  */
 export function parseCvText(rawText: string): CvSection[] {
@@ -46,6 +103,11 @@ export function parseCvText(rawText: string): CvSection[] {
     .split(/\n+/)
     .map((l) => l.replace(/^[-•*▪\s]+/, '').trim())
     .filter((l) => l.length > 0);
+
+  // Flat pastes put several sections on ONE line, so split each line on
+  // inline labels first and classify the resulting segments.
+  const segments: Segment[] = [];
+  for (const line of lines) segments.push(...splitInlineLabels(line));
 
   const buckets: Record<CvSection['kind'], string[]> = {
     summary: [],
@@ -57,7 +119,13 @@ export function parseCvText(rawText: string): CvSection[] {
 
   let current: CvSection['kind'] | null = null;
   let sawHeading = false;
-  for (const line of lines) {
+  for (const seg of segments) {
+    if (seg.forced) {
+      current = seg.forced;
+      buckets[seg.forced].push(seg.text);
+      continue;
+    }
+    const line = seg.text;
     const heading = isHeading(line);
     if (heading) {
       current = heading;
@@ -93,12 +161,12 @@ export function parseCvText(rawText: string): CvSection[] {
     if (found.length > 0) buckets.skills = [found.join(', ')];
   }
 
-  // If education caught degree lines but experience is empty and the text
-  // is mostly one block, keep experience as the whole text so scoring and
-  // tailoring still see the full history.
-  if (buckets.experience.length === 0 && buckets.summary.length > 0 && lines.length > 4) {
-    buckets.experience = lines.slice(2);
-  }
+  // NOTE: the old fallback ("experience = lines.slice(2)" when experience
+  // was empty and lines.length > 4) is gone on purpose. It never fired for
+  // a flat one-line paste (the gate failed), and when it did fire it
+  // duplicated education lines into experience. The inline-label split
+  // above now routes flat pastes correctly, and unlabelled lines are
+  // classified by the degree/year rules in the loop.
 
   const titles: Record<CvSection['kind'], string> = {
     summary: 'Summary',

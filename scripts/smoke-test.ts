@@ -133,6 +133,21 @@ const noHeadings = parseCvText('Jane Doe\nFrontend Developer 2022–present — 
 check('no-headings fallback keeps experience + education', noHeadings.find((s) => s.id === 'experience')!.body.includes('Frontend Developer') && noHeadings.find((s) => s.id === 'education')!.body.includes('BSc'));
 check('extractSkills finds react + git', extractSkills('React, Git, Docker and Figma.').includes('react') && extractSkills('React, Git, Docker and Figma.').includes('git'));
 
+// Flat one-line paste (26 Dec bug): inline "Label:" markers must split the
+// single line into its own sections instead of dumping it into Education.
+const flat = parseCvText('Arif Rahman — Junior Web Developer. Email: sakin62511+test@gmail.com. Location: Dhaka, Bangladesh (remote). Skills: HTML, CSS, JavaScript, React, Node.js, Git, Figma, video editing (CapCut, DaVinci Resolve). Experience: Freelance Web Developer 2024–present — built 5 small business websites with React. Video Editor 2023–present — edited 100+ short-form videos for Facebook pages. Education: BSc in Computer Science (in progress), Dhaka. Looking for: remote junior web developer or video editor roles.');
+const fsec = (id: string) => flat.find((s) => s.id === id)?.body ?? '';
+check('flat CV: summary non-empty, not the whole CV', fsec('summary').length > 0 && !fsec('summary').includes('Freelance Web Developer'));
+check('flat CV: experience holds the jobs', fsec('experience').includes('Freelance Web Developer') && fsec('experience').includes('Video Editor'));
+check('flat CV: education holds only the degree', fsec('education').includes('BSc in Computer Science') && !fsec('education').includes('Freelance Web Developer'));
+check('flat CV: skills holds the list', fsec('skills').toLowerCase().includes('react') && fsec('skills').toLowerCase().includes('javascript'));
+check('flat CV: email lands in links', fsec('links').includes('sakin62511+test@gmail.com'));
+
+// Bare "Experience:" headings (label + colon, nothing after) must still
+// route the lines that follow, not swallow the heading.
+const colonHeadings = parseCvText('Arif Rahman\nExperience:\nFreelance Web Developer 2024–present — React.\nEducation:\nBSc Computer Science.');
+check('colon headings still route sections', colonHeadings.find((s) => s.id === 'experience')!.body.includes('Freelance Web Developer') && colonHeadings.find((s) => s.id === 'education')!.body.includes('BSc'));
+
 console.log('— voice intents —');
 check('find jobs', parseVoiceCommand('find jobs for me').type === 'find-jobs');
 check('tailor best', parseVoiceCommand('tailor the best match').type === 'tailor-best');
