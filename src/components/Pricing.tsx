@@ -23,7 +23,7 @@ const PLANS = [
     per: '/month',
     note: 'The standard plan',
     features: [
-      'Unlimited tracker + Gmail sync',
+      'Unlimited tracker · Gmail sync (workspace owner)',
       '10 tailored applications a day',
       'Match scores with reasons',
       'Referral finder + ATS check',

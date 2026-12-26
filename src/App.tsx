@@ -207,7 +207,7 @@ export default function App() {
           <span className="wordmark">
             AI Job Hunter<span style={{ color: 'var(--accent)' }}>.</span>
           </span>
-          <span className="text-dim text-xs hidden sm:inline">Job matches with proof</span>
+          <span className="text-dim text-xs hidden lg:inline">Job matches with proof</span>
           <span className="ml-auto" />
           <button
             className="btn-ghost !py-1.5 !px-3 text-sm hidden sm:inline-flex items-center gap-2"
@@ -220,7 +220,7 @@ export default function App() {
           <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => setLight((v) => !v)}>
             {light ? '🌙 Dark' : '☀️ Light'}
           </button>
-          <span className="text-dim text-xs hidden md:inline">{profile.email}</span>
+          <span className="text-dim text-xs hidden lg:inline">{profile.email}</span>
         </div>
         <nav className="max-w-6xl mx-auto px-4 flex flex-wrap gap-x-5 gap-y-1">
           {tabs.map((t) => (

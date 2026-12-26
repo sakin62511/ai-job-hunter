@@ -167,7 +167,11 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
   }
 
   async function handleDismiss(score: JobScore, dismiss: boolean) {
-    await supabase.from('job_scores').update({ dismissed: dismiss }).eq('id', score.id);
+    const { error } = await supabase.from('job_scores').update({ dismissed: dismiss }).eq('id', score.id);
+    if (error) {
+      setNotice(`Could not ${dismiss ? 'dismiss' : 'restore'} that match: ${error.message}`);
+      return;
+    }
     await load();
   }
 
@@ -179,10 +183,13 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
 
   const visible = scores.filter((s) => {
     if (topMatch && s.id === topMatch.id) return false;
-    if (filter === 'strong') return !s.dismissed && s.score >= 70;
-    if (filter === 'skip') return !s.dismissed && s.score < 50;
-    if (filter === 'dismissed') return s.dismissed;
-    if (s.dismissed) return false;
+    // Filter branch first, then the Remote-only / Hide-stale toggles apply
+    // to EVERY branch (they used to be skipped for strong / skip /
+    // dismissed, so the toggles silently did nothing there).
+    if (filter === 'strong' && !(s.score >= 70 && !s.dismissed)) return false;
+    if (filter === 'skip' && !(s.score < 50 && !s.dismissed)) return false;
+    if (filter === 'dismissed' && !s.dismissed) return false;
+    if (filter === 'all' && s.dismissed) return false;
     if (remoteOnly && !s.job?.remote) return false;
     if (hideStale && postingAge(s.job?.published_at ?? null).stale) return false;
     return true;

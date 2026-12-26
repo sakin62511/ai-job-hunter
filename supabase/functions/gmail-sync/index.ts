@@ -9,7 +9,25 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// CORS: the browser calls this directly (supabase.functions.invoke), so
+// every response carries Access-Control-Allow-Origin and the preflight
+// OPTIONS request is answered — without it the browser blocks the call
+// with a CORS error even though the function itself works.
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -21,23 +39,20 @@ Deno.serve(async (req) => {
     const token = authHeader.replace('Bearer ', '');
     const { data: userData, error: userErr } = await supabase.auth.getUser(token);
     if (userErr || !userData.user) {
-      return new Response(JSON.stringify({ error: 'Not signed in.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+      return json({ error: 'Not signed in.' }, 401);
     }
     const userId = userData.user.id;
     const { data: profile } = await supabase.from('profiles').select('is_owner').eq('id', userId).single();
     if (!profile?.is_owner) {
-      return new Response(JSON.stringify({ error: 'Gmail sync is available to the workspace owner only.' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'Gmail sync is available to the workspace owner only.' }, 403);
     }
 
     const body = await req.json().catch(() => ({}));
     const providerToken = body?.provider_token as string | undefined;
     if (!providerToken) {
-      return new Response(
-        JSON.stringify({ error: 'No Google session token. Sign in with Google (gmail.readonly scope) to enable Gmail sync.' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      return json(
+        { error: 'No Google session token. Sign in with Google (gmail.readonly scope) to enable Gmail sync.' },
+        400
       );
     }
 
@@ -106,11 +121,8 @@ Deno.serve(async (req) => {
       last_result: result,
     });
 
-    return new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } });
+    return json(result);
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return json({ error: (e as Error).message }, 500);
   }
 });

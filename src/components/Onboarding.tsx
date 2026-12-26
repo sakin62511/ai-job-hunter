@@ -62,12 +62,23 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
 
   /** Open the CV builder: the pasted CV is saved first, and onboarding is
    *  marked done in the DB (the old code only flipped local state, so a
-   *  reload dropped the user back into onboarding with no CV saved). */
+   *  reload dropped the user back into onboarding with no CV saved). A
+   *  short (< 50-char) paste is saved too — otherwise it is silently
+   *  dropped; the 50-char gate belongs on the Step-1 Continue button,
+   *  not here. */
   async function openBuilder() {
     setError(null);
     setBusy(true);
     try {
       await saveProfileAndCv();
+      const pasted = cvText.trim();
+      if (pasted.length > 0 && pasted.length < 50) {
+        const { error: shortErr } = await supabase.from('master_cvs').upsert(
+          { user_id: userId, raw_text: pasted, sections: parseCvText(pasted), version: 1 },
+          { onConflict: 'user_id' }
+        );
+        if (shortErr) throw new Error(shortErr.message);
+      }
       const { error } = await supabase.from('profiles').update({ onboarding_done: true }).eq('id', userId);
       if (error) throw new Error(error.message);
       onOpenBuilder();

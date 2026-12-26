@@ -15,7 +15,7 @@ const HEADINGS: { kind: CvSection['kind']; re: RegExp }[] = [
 ];
 
 const DEGREE_RE = /\b(bsc|msc|ba\b|ma\b|beng|meng|mba|phd|bachelor|master'?s?|degree|university|college|hsc|ssc|cgpa|gpa)\b/i;
-const YEAR_RANGE_RE = /\b(19|20)\d{2}\s*[–—-]\s*((19|20)\d{2}|present|now|current)\b/i;
+const YEAR_RANGE_RE = /\b(19|20)\d{2}\s*(?:[–—-]|\bto\b)\s*((19|20)\d{2}|present|now|current)\b/i;
 
 /**
  * Inline section labels ("Skills: ... Experience: ... Education: ...") that
@@ -82,6 +82,30 @@ function isHeading(line: string): CvSection['kind'] | null {
   return null;
 }
 
+/** Split a long flat segment into sentences on terminator + capital.
+ * "Node.js," does not split (next char is lowercase); single-capital
+ * initials ("U. S. A.") are re-joined so abbreviations stay whole. */
+function splitSentences(text: string): string[] {
+  const parts = text
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  const out: string[] = [];
+  for (const p of parts) {
+    const prev = out[out.length - 1];
+    if (prev && /(?:^|\s)[A-Z]\.$/.test(prev)) out[out.length - 1] = `${prev} ${p}`;
+    else out.push(p);
+  }
+  return out;
+}
+
+/** A segment is "long flat" when it holds several sentences: over 200
+ * chars, or 2+ sentence terminators followed by a capital. */
+function isLongFlat(text: string): boolean {
+  if (text.length > 200) return true;
+  return (text.match(/[.!?]\s+(?=[A-Z0-9"“])/g) ?? []).length >= 2;
+}
+
 /** Skills from the lexicon found anywhere in the text (for the Skills section). */
 export function extractSkills(text: string): string[] {
   const lower = ` ${text.toLowerCase()} `;
@@ -117,6 +141,22 @@ export function parseCvText(rawText: string): CvSection[] {
     links: [],
   };
 
+  // Classify one unlabelled piece with the degree/year/link rules; pieces
+  // with no signal go to Summary for the first two, Experience after that.
+  const classifyLine = (piece: string) => {
+    if (DEGREE_RE.test(piece)) {
+      buckets.education.push(piece);
+    } else if (YEAR_RANGE_RE.test(piece)) {
+      buckets.experience.push(piece);
+    } else if (/^(https?:\/\/|www\.|linkedin\.|github\.|mailto:)/i.test(piece) || (/[@]/.test(piece) && piece.length < 60)) {
+      buckets.links.push(piece);
+    } else if (buckets.summary.length < 2) {
+      buckets.summary.push(piece);
+    } else {
+      buckets.experience.push(piece);
+    }
+  };
+
   let current: CvSection['kind'] | null = null;
   let sawHeading = false;
   for (const seg of segments) {
@@ -134,17 +174,14 @@ export function parseCvText(rawText: string): CvSection[] {
     }
     if (current) {
       buckets[current].push(line);
-    } else if (DEGREE_RE.test(line)) {
-      buckets.education.push(line);
-    } else if (YEAR_RANGE_RE.test(line)) {
-      buckets.experience.push(line);
-    } else if (/^(https?:\/\/|www\.|linkedin\.|github\.|mailto:)/i.test(line) || /@/.test(line) && line.length < 60) {
-      buckets.links.push(line);
+    } else if (isLongFlat(line)) {
+      // Long unlabelled segment (a flat one-line paste): split into
+      // sentences and classify EACH one, or the whole line dumps into
+      // whichever single section the first signal fires — usually Education
+      // when a degree is mentioned.
+      for (const sentence of splitSentences(line)) classifyLine(sentence);
     } else {
-      // Pre-heading lines: first two go to Summary, the rest wait for
-      // classification once we know whether headings exist.
-      if (buckets.summary.length < 2) buckets.summary.push(line);
-      else buckets.experience.push(line);
+      classifyLine(line);
     }
   }
 

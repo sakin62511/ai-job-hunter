@@ -9,6 +9,23 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// CORS: the browser calls this directly (supabase.functions.invoke), so
+// every response carries Access-Control-Allow-Origin and the preflight
+// OPTIONS request is answered — without it the browser blocks the call
+// with a CORS error even though the function itself works.
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
+}
+
 const REMOTIVE_URL = 'https://remotive.com/api/remote-jobs?limit=100';
 const MIN_REFETCH_MS = 6 * 60 * 60 * 1000; // 6h — keeps us under Remotive's ~4/day guidance
 
@@ -195,6 +212,7 @@ async function fetchWorkable(account: string): Promise<JobRow[]> {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   try {
     // Who is calling? Either a signed-in user (their JWT, sent by
     // supabase.functions.invoke) or the daily scheduler (x-cron-secret).
@@ -217,10 +235,7 @@ Deno.serve(async (req) => {
     const cronSecret = Deno.env.get('CRON_SECRET');
     const cronOk = cronSecret ? req.headers.get('x-cron-secret') === cronSecret : true;
     if (!callerIsUser && !cronOk) {
-      return new Response(JSON.stringify({ error: 'Unauthorized. Sign in, or send the scheduler secret.' }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'Unauthorized. Sign in, or send the scheduler secret.' }, 401);
     }
 
     const supabase = createClient(
@@ -239,9 +254,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const force = body?.force === true;
     if (!force && latest?.fetched_at && Date.now() - new Date(latest.fetched_at).getTime() < MIN_REFETCH_MS) {
-      return new Response(JSON.stringify({ fetched: 0, skipped: 'fetched recently (Remotive max ~4/day)' }), {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ fetched: 0, skipped: 'fetched recently (Remotive max ~4/day)' });
     }
 
     const all: JobRow[] = [];
@@ -269,13 +282,8 @@ Deno.serve(async (req) => {
       if (error) throw error;
     }
 
-    return new Response(JSON.stringify({ fetched: all.length, errors }), {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return json({ fetched: all.length, errors });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return json({ error: (e as Error).message }, 500);
   }
 });

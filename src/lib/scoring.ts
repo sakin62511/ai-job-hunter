@@ -81,7 +81,9 @@ export function scoreJob(cvText: string, job: Job, targetRoles: string[]): Score
 /** Posting-age label + dead-posting flag (freshness filter). */
 export function postingAge(publishedAt: string | null): { label: string; days: number | null; stale: boolean } {
   if (!publishedAt) return { label: 'Age unknown', days: null, stale: false };
-  const days = Math.floor((Date.now() - new Date(publishedAt).getTime()) / 86_400_000);
+  const t = new Date(publishedAt).getTime();
+  if (Number.isNaN(t)) return { label: 'Age unknown', days: null, stale: false };
+  const days = Math.floor((Date.now() - t) / 86_400_000);
   return {
     label: days <= 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago`,
     days,

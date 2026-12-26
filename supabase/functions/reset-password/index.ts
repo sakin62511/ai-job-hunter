@@ -3,9 +3,26 @@
 // so the recovery code (shown once at sign-up) is the only way back.
 // Verifies the SHA-256 hash against public.recovery_codes (one-time use),
 // then updates the password via the Admin API and clears the lockout.
+// CORS: the browser calls this directly (supabase.functions.invoke), so
+// every response carries Access-Control-Allow-Origin and the preflight
+// OPTIONS request is answered — without it the browser blocks the call
+// with a CORS error even though the function itself works.
 // Deploy: supabase functions deploy reset-password
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
+}
 
 async function sha256Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -13,19 +30,14 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   try {
     const { email, recovery_code, new_password } = await req.json();
     if (!email || !recovery_code || !new_password) {
-      return new Response(JSON.stringify({ error: 'Email, recovery code and new password are all required.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'Email, recovery code and new password are all required.' }, 400);
     }
     if (String(new_password).length < 8) {
-      return new Response(JSON.stringify({ error: 'New password must be at least 8 characters.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'New password must be at least 8 characters.' }, 400);
     }
 
     const admin = createClient(
@@ -45,10 +57,7 @@ Deno.serve(async (req) => {
       userId = (data?.users ?? []).find((u) => u.email?.toLowerCase() === String(email).toLowerCase())?.id ?? null;
     }
     if (!userId) {
-      return new Response(JSON.stringify({ error: 'No account with that email.' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'No account with that email.' }, 404);
     }
 
     // Verify the recovery code (one-time use).
@@ -60,10 +69,7 @@ Deno.serve(async (req) => {
       .eq('used', false);
     const match = (codes ?? []).find((c) => c.code_hash === hash);
     if (!match) {
-      return new Response(JSON.stringify({ error: 'That recovery code is not valid (or was already used).' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'That recovery code is not valid (or was already used).' }, 403);
     }
 
     await admin.from('recovery_codes').update({ used: true }).eq('id', match.id);
@@ -71,11 +77,8 @@ Deno.serve(async (req) => {
     if (updErr) throw updErr;
     await admin.from('auth_attempts').delete().eq('email', String(email).toLowerCase());
 
-    return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
+    return json({ ok: true });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return json({ error: (e as Error).message }, 500);
   }
 });

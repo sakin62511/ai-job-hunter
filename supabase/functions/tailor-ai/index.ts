@@ -11,6 +11,23 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// CORS: the browser calls this directly (supabase.functions.invoke), so
+// every response carries Access-Control-Allow-Origin and the preflight
+// OPTIONS request is answered — without it the browser blocks the call
+// with a CORS error even though the function itself works.
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
+}
+
 const MODEL = 'gemini-2.5-flash';
 
 function wordOverlap(a: string, b: string): number {
@@ -25,21 +42,19 @@ function wordOverlap(a: string, b: string): number {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) {
-    return new Response(
-      JSON.stringify({ error: 'AI tailoring is not configured (no GEMINI_API_KEY). The built-in deterministic engine is used instead.' }),
-      { status: 501, headers: { 'Content-Type': 'application/json' } }
+    return json(
+      { error: 'AI tailoring is not configured (no GEMINI_API_KEY). The built-in deterministic engine is used instead.' },
+      501
     );
   }
 
   try {
     const { job, cvText } = await req.json();
     if (!job || !cvText) {
-      return new Response(JSON.stringify({ error: 'job and cvText are required.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ error: 'job and cvText are required.' }, 400);
     }
 
     const prompt = [
@@ -80,18 +95,12 @@ Deno.serve(async (req) => {
       else dropped.push(`AI draft dropped (not provable from your CV): "${b.slice(0, 120)}"`);
     }
 
-    return new Response(
-      JSON.stringify({
-        bullets: kept,
-        cover_letter: parsed.cover_letter ?? '',
-        flagged_claims: [...(parsed.flagged_claims ?? []), ...dropped],
-      }),
-      { headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
+    return json({
+      bullets: kept,
+      cover_letter: parsed.cover_letter ?? '',
+      flagged_claims: [...(parsed.flagged_claims ?? []), ...dropped],
     });
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
   }
 });

@@ -41,7 +41,8 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
       .select('*, job:jobs(*)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
-    if (!error) setApps((data ?? []) as unknown as Application[]);
+    if (error) setNotice(error.message);
+    else setApps((data ?? []) as unknown as Application[]);
     setLoading(false);
   }
 

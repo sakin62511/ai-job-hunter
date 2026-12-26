@@ -104,6 +104,7 @@ check('parseSalary handles $75k - $95k', (() => { const p = parseSalary('$75k - 
 
 console.log('— posting age / sponsorship —');
 check('2 days ago', postingAge(JOB.published_at).label === '2 days ago');
+check('bad date is Age unknown, never NaN', postingAge('not-a-date').label === 'Age unknown' && postingAge('not-a-date').days === null);
 check('no-sponsorship detected', sponsorshipSignal(JOB.description) === 'no-sponsorship');
 
 console.log('— PDF guards —');
@@ -142,6 +143,21 @@ check('flat CV: experience holds the jobs', fsec('experience').includes('Freelan
 check('flat CV: education holds only the degree', fsec('education').includes('BSc in Computer Science') && !fsec('education').includes('Freelance Web Developer'));
 check('flat CV: skills holds the list', fsec('skills').toLowerCase().includes('react') && fsec('skills').toLowerCase().includes('javascript'));
 check('flat CV: email lands in links', fsec('links').includes('sakin62511+test@gmail.com'));
+
+// Unlabelled flat one-line paste (§2.1): no "Label:" markers, no headings —
+// split into sentences and classify EACH one instead of dumping the whole
+// line into whichever section the first signal fires (Education, here).
+const unlabelled = parseCvText('Arif Rahman Software Engineer with 3 years experience in JavaScript and React. Worked at XYZ Corp 2022 to 2024 building web apps. BSc in Computer Science from University of Dhaka 2018-2022.');
+const usec = (id: string) => unlabelled.find((s) => s.id === id)?.body ?? '';
+check('unlabelled flat: summary holds the intro', usec('summary').includes('Software Engineer with 3 years experience'));
+check('unlabelled flat: experience holds the job sentence', usec('experience').includes('Worked at XYZ Corp'));
+check('unlabelled flat: education holds only the degree sentence', usec('education').includes('BSc in Computer Science') && !usec('education').includes('XYZ Corp'));
+check('unlabelled flat: skills from lexicon', usec('skills').toLowerCase().includes('javascript') && usec('skills').toLowerCase().includes('react'));
+// Year-range-only variant: no degree anywhere, both job sentences are jobs.
+const yearOnly = parseCvText('Worked at ABC Ltd 2019-2021 building dashboards. Then moved to DEF Inc 2021-2023 leading a team of four. Shipped 12 client projects.');
+const ysec = (id: string) => yearOnly.find((s) => s.id === id)?.body ?? '';
+check('year-range-only flat: both jobs in experience', ysec('experience').includes('ABC Ltd') && ysec('experience').includes('DEF Inc'));
+check('year-range-only flat: education stays empty', ysec('education').length === 0);
 
 // Bare "Experience:" headings (label + colon, nothing after) must still
 // route the lines that follow, not swallow the heading.
