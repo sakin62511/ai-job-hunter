@@ -193,13 +193,12 @@ export default function App() {
     <div className="min-h-screen">
       <header className="sticky top-3 z-30 px-4">
         <div className="glass-nav rounded-2xl max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-          <span className="brand-mark">AI<em>·</em></span>
-          <span className="font-display font-bold text-lg tracking-tight">AI Job Hunter</span>
+          <span className="font-bold text-lg">🔍 AI Job Hunter</span>
           <span className="text-dim text-xs hidden sm:inline">Job matches with proof</span>
           <span className="ml-auto" />
           {profile.is_admin && <span className="admin-badge hidden sm:inline">Admin · Sakin</span>}
           <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => setLight((v) => !v)}>
-            {light ? 'Dark' : 'Light'}
+            {light ? '🌙 Dark' : '☀️ Light'}
           </button>
           <span className="text-dim text-xs hidden md:inline">{profile.email}</span>
         </div>

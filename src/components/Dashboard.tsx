@@ -1,12 +1,11 @@
-// Dashboard — the ranked match feed, redesigned v10 (26 Dec 2026).
+// Dashboard — the ranked match feed, redesigned (26 Dec 2026).
 // Patterns stolen, per research: Teal (command centre: overview + stages
 // + follow-ups), LinkedIn Jobs (personalised feed + instant filters),
 // Wellfound (salary / location / remote eligibility on the card),
-// Jobright (pale tinted canvas, vivid accent, pill controls, flat tonal
-// surfaces, bento stat tiles), Jobscan (explain WHY a match or mismatch —
-// never a bare percentage), Huntr (the Tracker owns the Kanban; this tab
-// owns the feed). Style: pale mint canvas; the dark ink band holds the
-// bento overview + the single top match as a glass showpiece.
+// Jobscan (explain WHY a match or mismatch — never a bare percentage),
+// Huntr (the Tracker owns the Kanban; this tab owns the feed).
+// Style: premium LIGHT page; the dark aurora band holds only the
+// overview strip + the single top match as a glass showpiece.
 // Each job shows: score ring with reasons, matched/missing chips, salary
 // (listed or "Market est."), posting age + stale flag + last-checked date,
 // sponsorship signal, and the Remotive attribution link. Weak matches are
@@ -31,22 +30,21 @@ interface Props {
   voiceSignal?: { kind: 'refresh' | 'tailor-best'; nonce: number } | null;
 }
 
-/** Score ring: coral owns the %, ring colour owns the band. Kinetic
- *  pop on mount; 72px so the number reads as the card's hero. */
+/** Score ring: coral owns the %, ring colour owns the band. */
 function ScoreRing({ score, band }: { score: number; band: 'strong' | 'moderate' | 'skip' }) {
-  const r = 30;
+  const r = 26;
   const c = 2 * Math.PI * r;
-  const ring = band === 'strong' ? '#00c389' : band === 'moderate' ? '#f5b041' : '#94a3b8';
+  const ring = band === 'strong' ? '#2dd4bf' : band === 'moderate' ? '#f5b041' : '#94a3b8';
   return (
-    <span className="ring-pop relative inline-flex shrink-0 items-center justify-center" style={{ width: 72, height: 72 }} aria-label={`${score} out of 100`}>
-      <svg width="72" height="72" viewBox="0 0 72 72" className="absolute inset-0 -rotate-90">
-        <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(148,163,184,0.3)" strokeWidth="6" />
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: 64, height: 64 }} aria-label={`${score} out of 100`}>
+      <svg width="64" height="64" viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(148,163,184,0.3)" strokeWidth="5" />
         <circle
-          cx="36" cy="36" r={r} fill="none" stroke={ring} strokeWidth="6" strokeLinecap="round"
+          cx="32" cy="32" r={r} fill="none" stroke={ring} strokeWidth="5" strokeLinecap="round"
           strokeDasharray={`${(score / 100) * c} ${c}`}
         />
       </svg>
-      <span className="font-mono-num text-xl font-bold" style={{ color: 'var(--highlight)' }}>{score}</span>
+      <span className="font-mono-num text-lg font-bold" style={{ color: '#e4572e' }}>{score}</span>
     </span>
   );
 }
@@ -197,8 +195,8 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
       <article key={s.id} className={featured ? 'glass-match rounded-2xl p-5 rise' : 'glass rounded-2xl p-5 glass-hover rise'}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {featured && <p className="eyebrow mb-1" style={{ color: '#ff7a4d' }}>Top match today</p>}
-            <h3 className="font-display font-bold text-lg leading-snug tracking-tight">{job.title}</h3>
+            {featured && <p className="text-xs font-bold tracking-wide mb-1" style={{ color: '#ff7a4d' }}>TOP MATCH TODAY</p>}
+            <h3 className="font-bold text-lg leading-snug">{job.title}</h3>
             <p className="text-dim text-sm">
               {job.company} · {job.location || 'Location not listed'}
               {job.remote ? ' · Remote' : ''}
@@ -230,11 +228,11 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         <p className="text-dim text-xs mt-1">
           Checked {fmtDate(job.fetched_at)} · Source: Remotive → employer career page
         </p>
-        {sponsor === 'no-sponsorship' && <p className="text-xs mt-1 font-semibold" style={{ color: 'var(--amber)' }}>Posting states no sponsorship.</p>}
-        {sponsor === 'mentions' && <p className="text-xs mt-1 font-semibold" style={{ color: 'var(--green)' }}>Posting mentions sponsorship.</p>}
+        {sponsor === 'no-sponsorship' && <p className="text-xs mt-1 font-semibold" style={{ color: '#f5b041' }}>Posting states no sponsorship.</p>}
+        {sponsor === 'mentions' && <p className="text-xs mt-1 font-semibold" style={{ color: '#4ade80' }}>Posting mentions sponsorship.</p>}
 
         <div className="mt-3">
-          <p className="eyebrow mb-1.5">Why this matches</p>
+          <p className="text-xs font-bold tracking-wide mb-1.5">WHY THIS MATCHES</p>
           <ul className="text-sm space-y-1">
             {s.reasons.map((r, i) => (
               <li key={i} className="text-dim">• {r}</li>
@@ -243,7 +241,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         </div>
         {s.matched.length > 0 && (
           <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
-            <span className="font-bold" style={{ color: 'var(--green)' }}>Matched:</span>
+            <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
             {s.matched.map((m) => (
               <span key={m} className="stat-chip">{m}</span>
             ))}
@@ -251,7 +249,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         )}
         {s.missing.length > 0 && (
           <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
-            <span className="font-bold" style={{ color: 'var(--amber)' }}>Missing:</span>
+            <span className="font-bold" style={{ color: '#f5b041' }}>Missing:</span>
             {s.missing.map((m) => (
               <span key={m} className="stat-chip">{m}</span>
             ))}
@@ -259,7 +257,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         )}
 
         <div className="flex flex-wrap gap-2 mt-4">
-          <button className="btn-mint text-sm" disabled={tailoringId === s.job_id || !cv} onClick={() => handleTailor(s)}>
+          <button className="btn-primary text-sm" disabled={tailoringId === s.job_id || !cv} onClick={() => handleTailor(s)}>
             {tailoringId === s.job_id ? 'Tailoring…' : 'Tailor resume + cover letter'}
           </button>
           <a className="btn-ghost text-sm" href={job.url} target="_blank" rel="noreferrer">
@@ -287,49 +285,36 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
 
   return (
     <div>
-      {/* Overview — command centre on the ink band: bento stat tiles. */}
-      <section className="aurora-band aurora-scope p-5 sm:p-6 mb-5 rise">
+      {/* Overview — command centre strip on the aurora band. */}
+      <section className="aurora-band aurora-scope p-5 mb-5 rise">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="eyebrow mb-1" style={{ color: '#2dd4bf' }}>Command centre</p>
-            <h2 className="font-display font-bold text-2xl sm:text-3xl leading-tight tracking-tight">Your hunt, <span className="font-serif-accent" style={{ color: '#2dd4bf' }}>at a glance.</span></h2>
-            <p className="text-sm mt-1" style={{ color: '#b9c6bd' }}>
+            <h2 className="font-display italic text-2xl leading-tight">Your hunt, <span style={{ color: '#2dd4bf' }}>at a glance.</span></h2>
+            <p className="text-sm mt-1" style={{ color: '#c9c4b8' }}>
               Last checked {fmtDate(lastChecked)} · {jobCount} jobs in the feed ·{' '}
               {lastChecked ? 'freshness verified against the posting date' : 'press Refresh jobs to fill the feed'}
             </p>
           </div>
-          <button className="btn-mint" disabled={refreshing} onClick={handleRefresh}>
+          <button className="btn-primary" disabled={refreshing} onClick={handleRefresh}>
             {refreshing ? 'Refreshing…' : 'Refresh jobs'}
           </button>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mt-5">
-          <div className="bento-tile">
-            <p className="font-mono-num text-3xl font-bold" style={{ color: '#00c389' }}>
-              <span className="live-dot inline-block w-2 h-2 rounded-full mr-2 align-middle" style={{ background: '#00c389' }} />
-              {strongCount}
-            </p>
-            <p className="text-xs mt-1" style={{ color: '#b9c6bd' }}>strong {strongCount === 1 ? 'match' : 'matches'} (70+)</p>
-          </div>
-          <div className="bento-tile">
-            <p className="font-mono-num text-3xl font-bold">{active.length}</p>
-            <p className="text-xs mt-1" style={{ color: '#b9c6bd' }}>jobs in your feed</p>
-          </div>
-          <div className="bento-tile">
-            <p className="font-mono-num text-3xl font-bold">{scores.filter((s) => s.dismissed).length}</p>
-            <p className="text-xs mt-1" style={{ color: '#b9c6bd' }}>dismissed</p>
-          </div>
-          <div className="bento-tile">
-            <p className="text-sm font-bold leading-snug pt-1.5">
-              {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'No target roles yet — set them in Settings'}
-            </p>
-            <p className="text-xs mt-1" style={{ color: '#b9c6bd' }}>alerts on for</p>
-          </div>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">
+            <span className="live-dot inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: '#2dd4bf' }} />
+            {strongCount} strong {strongCount === 1 ? 'match' : 'matches'} (70+)
+          </span>
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">{active.length} in your feed</span>
+          <span className="glass-chip text-xs font-bold px-3 py-1.5">{scores.filter((s) => s.dismissed).length} dismissed</span>
+          <span className="glass-chip text-xs px-3 py-1.5">
+            Alerts on for: {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'no target roles yet — set them in Settings'}
+          </span>
         </div>
         {topMatch && <div className="mt-4">{jobCard(topMatch, true)}</div>}
       </section>
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <h2 className="font-display text-xl font-bold tracking-tight mr-auto">Your matches</h2>
+        <h2 className="text-xl font-bold mr-auto">Your matches</h2>
         {(['all', 'strong', 'skip', 'dismissed'] as Filter[]).map((f) => (
           <button
             key={f}

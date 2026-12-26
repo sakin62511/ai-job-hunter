@@ -1,63 +1,46 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@1,6..72,500;1,6..72,600&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500;1,6..72,600&family=JetBrains+Mono:wght@500;700&display=swap');
 @import "tailwindcss";
 
-/* AI Job Hunter — v10 "Signal" design system (26 Dec 2026).
-   The v9 premium-light build was clean but read as a generic template:
-   same 18px card everywhere, soft shadows, muted teal, no visual punch.
-   v10 is built from what top job products actually do in 2026
-   (Jobright: pale tinted canvas + vivid accent + pill controls + flat
-   tonal surfaces + 28–36px radii; Teal/Huntr: command-centre bento
-   dashboard + Kanban tracker; 2026 trends: bento grids 2.0, kinetic
-   typography, micro-interactions, accessibility-first):
-   - Pale MINT canvas (#EAF6EE) instead of warm cream — instantly
-     recognisable, Jobright-proven, and the vivid emerald reads on it.
-   - INK-BLACK pill CTAs (Linear/Vercel pattern) — the single most
-     premium-looking change: buttons stop looking like a template.
-   - Vivid emerald accent, spent on scores / active states / highlights;
-     coral keeps the match % (text-safe shades for both, ≥4.5:1).
-   - Space Grotesk display type (tight, geometric, distinctive) + Inter
-     body + Newsreader italic for one emphasised phrase per headline +
-     JetBrains Mono tabular numbers. Noto Sans Bengali in the stack so
-     Bangla text renders correctly wherever it appears.
-   - FLAT tonal surfaces, no card shadows (Jobright measured: flat) —
-     depth comes from the one dark INK band, the floating nav and sheets.
-   - Bento overview: stat tiles, not a chip row. Kinetic score rings,
-     staggered rise, hover lift on cards.
-   Dark mode is the option, not the default (body without .light). */
+/* AI Job Hunter — premium LIGHT interface first (v9 glass language).
+   Warm off-white canvas, near-black ink, ONE deep teal-green accent spent
+   only on scores, CTAs and active states, one hot coral reserved for the
+   match % and NEW badges, italic serif for a single emphasised phrase per
+   headline. Dark mode is the option, not the default (body without
+   .light). Glass is a component, not a theme: one dark aurora band where
+   glass can actually work, the dark match card as the showpiece, a
+   floating pill nav, a glass status chip and the frosted sheet. Body
+   copy, review cards and forms stay solid — reading text never sits on
+   translucency. */
 
 :root {
   /* Dark tokens (body without .light). */
   color-scheme: dark;
-  --bg: #0b100e;
-  --surface: #141b17;
-  --surface-2: #1c2620;
-  --field: #141b17;
-  --tint: rgb(45 212 191 / 0.14);
-  --text: #f2f7f3;
-  --dim: #a8b5ac;
-  --border: #2a3630;
+  --bg: #131210;
+  --surface: #1d1b18;
+  --surface-2: #262320;
+  --field: #1d1b18;
+  --tint: rgb(45 212 191 / 0.12);
+  --text: #f5f2ec;
+  --dim: #b8b2a6;
+  --border: #35312b;
   --accent: #2dd4bf;
-  --accent-deep: #5eead4;
   --accent-hover: #5eead4;
   --on-accent: #06231f;
-  --mint: #00c389;
   --highlight: #ff7a4d;
-  --highlight-deep: #ff8a66;
   --highlight-ink: #2a1206;
-  --ink: #f2f7f3;
-  --on-ink: #0b100e;
+  --ink: #f5f2ec;
+  --on-ink: #141414;
   --amber: #ffc978;
   --amber-bg: rgb(255 176 84 / 0.16);
   --green: #4ade80;
   --green-bg: rgb(74 222 128 / 0.14);
   --red: #ff9d8a;
   --red-bg: rgb(255 99 88 / 0.16);
-  --radius: 24px;
-  --radius-sm: 16px;
+  --radius: 18px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -24px rgb(0 0 0 / 0.7);
   --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 36px 72px -32px rgb(0 0 0 / 0.85);
-  --glass-dark: rgb(10 20 16 / 0.55);
-  --glass-nav: rgb(20 27 23 / 0.72);
+  --glass-dark: rgb(10 20 18 / 0.55);
+  --glass-nav: rgb(29 27 24 / 0.72);
   --glass-border: rgb(255 255 255 / 0.16);
   --glass-border-light: rgb(255 255 255 / 0.1);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.25);
@@ -65,34 +48,31 @@
 
 body.light {
   color-scheme: light;
-  --bg: #eaf6ee;
+  --bg: #f7f6f3;
   --surface: #ffffff;
-  --surface-2: #ddf0e3;
+  --surface-2: #f1efe9;
   --field: #ffffff;
-  --tint: rgb(0 168 107 / 0.1);
-  --text: #0a0f0d;
-  --dim: #44524a;
-  --border: #cfe4d6;
-  --accent: #006b44;
-  --accent-deep: #005738;
-  --accent-hover: #005738;
+  --tint: rgb(15 118 110 / 0.09);
+  --text: #141414;
+  --dim: #5c5a54;
+  --border: #e5e2dc;
+  --accent: #0f766e;
+  --accent-hover: #0b5f58;
   --on-accent: #ffffff;
-  --mint: #00a86b;
   --highlight: #e4572e;
-  --highlight-deep: #b23a17;
   --highlight-ink: #ffffff;
-  --ink: #0a0f0d;
-  --on-ink: #f2f7f3;
-  --amber: #8a5a00;
-  --amber-bg: rgb(245 176 65 / 0.18);
-  --green: #007a3d;
-  --green-bg: rgb(34 197 94 / 0.14);
-  --red: #a32c1d;
+  --ink: #141414;
+  --on-ink: #f7f6f3;
+  --amber: #9a6206;
+  --amber-bg: rgb(245 176 65 / 0.16);
+  --green: #15803d;
+  --green-bg: rgb(34 197 94 / 0.12);
+  --red: #b3372a;
   --red-bg: rgb(228 87 46 / 0.1);
-  --shadow: none;
-  --shadow-lg: 0 2px 4px rgb(10 15 13 / 0.06), 0 36px 72px -32px rgb(10 15 13 / 0.3);
-  --glass-nav: rgb(234 246 238 / 0.78);
-  --glass-border-light: rgb(10 15 13 / 0.08);
+  --shadow: 0 1px 2px rgb(20 20 20 / 0.05), 0 16px 40px -24px rgb(20 20 20 / 0.25);
+  --shadow-lg: 0 2px 4px rgb(20 20 20 / 0.06), 0 36px 72px -32px rgb(20 20 20 / 0.35);
+  --glass-nav: rgb(247 244 238 / 0.72);
+  --glass-border-light: rgb(20 20 16 / 0.08);
 }
 
 html,
@@ -101,23 +81,27 @@ body {
 }
 
 body {
-  font-family: "Inter", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+  font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   color: var(--text);
-  background: var(--bg);
+  background:
+    radial-gradient(900px 480px at 88% -12%, rgb(45 212 191 / 0.1), transparent 62%),
+    radial-gradient(760px 520px at -18% 26%, rgb(228 87 46 / 0.08), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
 }
 
 body.light {
   background:
-    radial-gradient(900px 480px at 88% -12%, rgb(0 168 107 / 0.12), transparent 62%),
-    radial-gradient(760px 520px at -18% 26%, rgb(228 87 46 / 0.07), transparent 62%),
+    radial-gradient(900px 480px at 88% -12%, rgb(15 118 110 / 0.1), transparent 62%),
+    radial-gradient(760px 520px at -18% 26%, rgb(228 87 46 / 0.06), transparent 62%),
     var(--bg);
   background-attachment: fixed;
 }
 
 ::selection {
-  background: var(--mint);
-  color: #06231f;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 ::placeholder {
   color: var(--dim);
@@ -132,15 +116,8 @@ select option {
   border-radius: 6px;
 }
 
-/* Display face: Space Grotesk, tight tracking, for headlines + numbers
-   that should read as the product's voice. */
 .font-display {
-  font-family: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.02em;
-}
-.font-serif-accent {
   font-family: "Newsreader", Georgia, serif;
-  font-style: italic;
   letter-spacing: -0.01em;
 }
 .font-mono-num {
@@ -152,20 +129,12 @@ select option {
   color: var(--dim);
 }
 
-/* Eyebrow label: small caps, tracked-out, the section's kicker. */
-.eyebrow {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-/* ---- Flat tonal cards (Jobright: flat, no shadows) ---- */
+/* ---- Solid cards (the default surface) ---- */
 .glass {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .glass-strong {
   background: var(--surface);
@@ -176,40 +145,27 @@ select option {
 .glass-soft {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 .glass-hover {
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .glass-hover:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: var(--shadow-lg);
 }
 
-/* Bento tile: a stat tile inside the overview band. Tonal, pill-numbered. */
-.bento-tile {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.9rem 1rem;
-}
-.aurora-scope .bento-tile {
-  background: rgb(255 255 255 / 0.07);
-  border-color: rgb(255 255 255 / 0.14);
-}
-
-/* ---- Buttons: INK pill primary (the premium move), mint accent CTA,
-   tonal ghost. All fully rounded, 44px+ targets. ---- */
+/* ---- Buttons / inputs ---- */
 .btn-primary {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
-  border-radius: 999px;
-  padding: 0.65rem 1.25rem;
+  border-radius: 0.75rem;
+  padding: 0.6rem 1.1rem;
   transition: filter 0.15s ease, transform 0.1s ease, background 0.15s ease;
 }
 .btn-primary:hover {
-  filter: brightness(1.25);
+  background: var(--accent-hover);
 }
 .btn-primary:disabled {
   opacity: 0.5;
@@ -219,37 +175,17 @@ select option {
   transform: scale(0.98);
 }
 
-.btn-mint {
-  background: var(--mint);
-  color: #06231f;
-  font-weight: 800;
-  border-radius: 999px;
-  padding: 0.65rem 1.25rem;
-  transition: filter 0.15s ease, transform 0.1s ease;
-}
-.btn-mint:hover {
-  filter: brightness(1.1);
-}
-.btn-mint:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-mint:active {
-  transform: scale(0.98);
-}
-
 .btn-ghost {
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 999px;
-  padding: 0.65rem 1.25rem;
+  border-radius: 0.75rem;
+  padding: 0.6rem 1.1rem;
   font-weight: 600;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
 .btn-ghost:hover {
   background: var(--tint);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .btn-ghost:disabled {
   opacity: 0.5;
@@ -260,18 +196,17 @@ select option {
   width: 100%;
   background: var(--field);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.9rem;
   color: var(--text);
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-/* ---- Score badges (coral owns the %, emerald owns strong) ---- */
+/* ---- Score badges (coral owns the %, teal owns strong) ---- */
 .badge-strong {
   background: var(--tint);
   color: var(--accent);
@@ -289,9 +224,9 @@ select option {
 }
 
 .tab-active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--on-ink);
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
 }
 
 .stat-chip {
@@ -308,14 +243,18 @@ select option {
 .admin-badge {
   display: inline-flex;
   align-items: center;
-  background: #0a0f0d;
-  color: #f2f7f3;
-  border: 1px solid #0a0f0d;
+  background: #141414;
+  color: #f7f6f3;
+  border: 1px solid #141414;
   border-radius: 999px;
   padding: 0.2rem 0.7rem;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+body.light .admin-badge {
+  background: #141414;
+  color: #f7f6f3;
 }
 
 .mfa-qr {
@@ -330,36 +269,14 @@ select option {
   height: 180px;
 }
 
-/* Brand mark: ink square, mint "AI" — the product's signature. */
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  flex-shrink: 0;
-  border-radius: 0.65rem;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-family: "Space Grotesk", "Inter", sans-serif;
-  font-weight: 700;
-  font-size: 0.8rem;
-  letter-spacing: -0.02em;
-}
-.brand-mark em {
-  font-style: normal;
-  color: var(--mint);
-}
-
-/* ---- Ink band: the dark showpiece. Near-black, emerald glow, glass
-   match cards inside. One band per page, never body text on glass. ---- */
+/* ---- Glass system: aurora band, dark match card, pill nav ---- */
 .aurora-band {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: #f2f7f3;
-  background: linear-gradient(160deg, #0a1410 0%, #0a0f0d 55%, #0b1512 100%);
-  border-radius: 28px;
+  color: #f7f6f3;
+  background: linear-gradient(160deg, #0d1b16 0%, #0a1210 55%, #0b1512 100%);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
 }
 .aurora-band::before {
@@ -368,10 +285,11 @@ select option {
   inset: -22%;
   z-index: -2;
   background:
-    radial-gradient(38% 42% at 82% 12%, rgb(0 195 137 / 0.35), transparent 70%),
-    radial-gradient(34% 40% at 12% 88%, rgb(228 87 46 / 0.28), transparent 70%),
-    radial-gradient(30% 34% at 55% 105%, rgb(245 176 65 / 0.18), transparent 70%),
-    radial-gradient(28% 32% at 8% 8%, rgb(0 168 107 / 0.5), transparent 70%);
+    radial-gradient(38% 42% at 82% 12%, rgb(45 212 191 / 0.38), transparent 70%),
+    radial-gradient(34% 40% at 12% 88%, rgb(228 87 46 / 0.3), transparent 70%),
+    radial-gradient(30% 34% at 55% 105%, rgb(245 176 65 / 0.2), transparent 70%),
+    radial-gradient(28% 32% at 8% 8%, rgb(15 118 110 / 0.55), transparent 70%),
+    radial-gradient(24% 28% at 96% 78%, rgb(124 93 250 / 0.18), transparent 70%);
   filter: blur(60px);
   mix-blend-mode: screen;
   animation: aurora-drift 24s ease-in-out infinite alternate;
@@ -391,8 +309,8 @@ select option {
 }
 
 .aurora-scope {
-  --text: #f2f7f3;
-  --dim: #b9c6bd;
+  --text: #f7f6f3;
+  --dim: #c9c4b8;
   --border: rgb(255 255 255 / 0.16);
   --surface: rgb(255 255 255 / 0.1);
   --surface-2: rgb(255 255 255 / 0.08);
@@ -400,12 +318,11 @@ select option {
   --accent-hover: #5eead4;
   --on-accent: #06231f;
   --highlight: #ff7a4d;
-  --green: #4ade80;
-  --amber: #ffc978;
   color: var(--text);
 }
 
-/* The glass showpiece: dark mint-tinted smoked glass over the ink band. */
+/* The glass showpiece: dark teal-tinted smoked glass. The 0.55 tint is
+   the contrast floor for the white text and coral score. */
 .glass-match {
   position: relative;
   background: var(--glass-dark);
@@ -413,7 +330,7 @@ select option {
   backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
-  color: #f2f7f3;
+  color: #f7f6f3;
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.35), var(--glass-highlight);
   transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
 }
@@ -432,32 +349,32 @@ select option {
 }
 .glass-match:hover {
   transform: translateY(-2px);
-  background: rgb(10 20 16 / 0.62);
+  background: rgb(10 20 18 / 0.62);
   box-shadow: 0 32px 72px rgb(0 0 0 / 0.42), var(--glass-highlight);
 }
 .glass-match .text-dim,
 .glass-match .ink-dim {
-  color: #b9c6bd;
+  color: #b8b2a6;
 }
 
 /* Floating pill nav (Raycast pattern): frost that stays readable over
-   both the mint page and the dark band. */
+   both the cream page and the dark band. */
 .glass-nav {
   background: var(--glass-nav);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--glass-border-light);
-  box-shadow: 0 12px 32px -12px rgb(10 15 13 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  box-shadow: 0 12px 32px -12px rgb(20 20 20 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
-/* Small glass status pill over the ink band. */
+/* Small glass status pill over the aurora band. */
 .glass-chip {
   background: rgb(255 255 255 / 0.1);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgb(255 255 255 / 0.18);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 28px -10px rgb(0 0 0 / 0.45);
-  color: #f2f7f3;
+  color: #f7f6f3;
   border-radius: 999px;
 }
 
@@ -470,47 +387,27 @@ select option {
   border: 1px solid rgb(255 255 255 / 0.55);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgb(255 255 255 / 0.6);
-  color: #0a0f0d;
+  color: #141414;
 }
 .glass-sheet .text-dim {
-  color: #44524a;
+  color: #5c5a54;
 }
 body:not(.light) .glass-sheet {
-  background: rgb(20 27 23 / 0.9);
+  background: rgb(29 27 24 / 0.86);
   border-color: rgb(255 255 255 / 0.12);
-  color: #f2f7f3;
+  color: #f5f2ec;
 }
 body:not(.light) .glass-sheet .text-dim {
-  color: #a8b5ac;
-}
-
-/* Featured plan: inverted ink card — the one dark tile on Pricing. */
-.plan-featured {
-  background: #0a0f0d;
-  color: #f2f7f3;
-  border: 1px solid #0a0f0d;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-}
-.plan-featured .text-dim {
-  color: #b9c6bd;
-}
-.plan-featured .btn-ghost {
-  background: rgb(255 255 255 / 0.1);
-  border-color: rgb(255 255 255 / 0.2);
-  color: #f2f7f3;
-}
-.plan-featured .btn-ghost:hover {
-  background: rgb(255 255 255 / 0.18);
+  color: #b8b2a6;
 }
 
 /* Solid first: glass is an enhancement, never a requirement. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-match { background: rgb(13 27 22 / 0.96); }
-  .glass-nav { background: #eaf6ee; }
+  .glass-nav { background: #f7f4ee; }
   .glass-chip { background: rgb(13 27 22 / 0.92); }
   .glass-sheet { background: var(--surface); }
-  body:not(.light) .glass-nav { background: #141b17; }
+  body:not(.light) .glass-nav { background: #1d1b18; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass-match, .glass-nav, .glass-chip, .glass-sheet {
@@ -518,13 +415,13 @@ body:not(.light) .glass-sheet .text-dim {
     backdrop-filter: none;
   }
   .glass-match { background: rgb(13 27 22 / 0.98); }
-  .glass-nav { background: #eaf6ee; }
+  .glass-nav { background: #f7f4ee; }
   .glass-chip { background: rgb(13 27 22 / 0.95); }
   .glass-sheet { background: var(--surface); }
-  body:not(.light) .glass-nav { background: #141b17; }
+  body:not(.light) .glass-nav { background: #1d1b18; }
 }
 
-/* ---- Motion: staggered rise, kinetic score ring, live dot ---- */
+/* ---- Motion ---- */
 @keyframes rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -532,13 +429,6 @@ body:not(.light) .glass-sheet .text-dim {
 .rise { animation: rise 0.5s ease both; }
 .rise-1 { animation-delay: 0.06s; }
 .rise-2 { animation-delay: 0.12s; }
-.rise-3 { animation-delay: 0.18s; }
-
-@keyframes ring-pop {
-  from { opacity: 0; transform: scale(0.82); }
-  to { opacity: 1; transform: scale(1); }
-}
-.ring-pop { animation: ring-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -552,8 +442,7 @@ body:not(.light) .glass-sheet .text-dim {
   .aurora-band::before { animation: none; }
   .glass-match { transition: none; }
   .glass-match:hover { transform: none; }
-  .glass-hover:hover { transform: none; }
-  .rise, .ring-pop { animation: none; }
+  .rise { animation: none; }
 }
 
 /* ---- All-device hardening: 44px targets, no iOS focus-zoom, no
