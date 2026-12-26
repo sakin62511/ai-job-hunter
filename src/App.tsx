@@ -16,6 +16,7 @@ import Settings from './components/Settings';
 import ReferralPanel from './components/ReferralPanel';
 import AdminPanel from './components/AdminPanel';
 import VoiceButton from './components/VoiceButton';
+import CommandPalette, { type PaletteAction } from './components/CommandPalette';
 import type { VoiceIntent } from './lib/voice';
 
 type Tab = 'dashboard' | 'tracker' | 'cv' | 'pricing' | 'settings' | 'admin';
@@ -41,9 +42,22 @@ export default function App() {
   const [trackerKey, setTrackerKey] = useState(0);
   const [voiceSignal, setVoiceSignal] = useState<{ kind: 'refresh' | 'tailor-best'; nonce: number } | null>(null);
   const [voiceLang, setVoiceLang] = useState(() => localStorage.getItem('ajh-voice-lang') ?? 'auto');
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // Premium LIGHT interface first (dark mode is the option, not the
   // default). Stored choice wins; a fresh visitor gets light.
   const [light, setLight] = useState(() => localStorage.getItem('ajh-theme') !== 'dark');
+
+  // Cmd/Ctrl+K opens the command palette (keyboard-first navigation).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     document.body.classList.toggle('light', light);
@@ -172,42 +186,48 @@ export default function App() {
   }
 
   if (!userId || !profile) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="w-full">
-          {authError && <p className="text-sm text-center mb-4" style={{ color: 'var(--red)' }}>{authError}</p>}
-          <AuthPanel onAuthed={bootstrap} />
-          <p className="text-center text-dim text-xs mt-4">
-            Job matches with proof — never invented, never auto-sent. First month free, no card required.
-          </p>
-        </div>
-      </div>
-    );
+    return <AuthPanel onAuthed={bootstrap} authError={authError} />;
   }
 
   const trialEnds = profile.trial_ends_at ? new Date(profile.trial_ends_at) : null;
   const trialExpired = trialEnds ? trialEnds.getTime() <= Date.now() : false;
   const tabs = profile.is_admin ? [...TABS, { id: 'admin' as Tab, label: 'Admin' }] : TABS;
 
+  const paletteActions: PaletteAction[] = [
+    ...tabs.map((t) => ({ id: `go-${t.id}`, label: `Go to ${t.label}`, hint: 'Navigate', run: () => setTab(t.id) })),
+    { id: 'refresh', label: 'Refresh jobs', hint: 'Fetch + re-score', run: () => setVoiceSignal({ kind: 'refresh', nonce: Date.now() }) },
+    { id: 'theme', label: light ? 'Switch to dark mode' : 'Switch to light mode', hint: 'Theme', run: () => setLight((v) => !v) },
+    { id: 'signout', label: 'Sign out', hint: 'Account', run: () => void handleSignOut() },
+  ];
+
   return (
     <div className="min-h-screen">
-      <header className="sticky top-3 z-30 px-4">
-        <div className="glass-nav rounded-2xl max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-          <span className="font-bold text-lg">🔍 AI Job Hunter</span>
+      <header className="app-header">
+        <div className="max-w-6xl mx-auto px-4 h-[60px] flex items-center gap-3">
+          <span className="wordmark">
+            AI Job Hunter<span style={{ color: 'var(--accent)' }}>.</span>
+          </span>
           <span className="text-dim text-xs hidden sm:inline">Job matches with proof</span>
           <span className="ml-auto" />
+          <button
+            className="btn-ghost !py-1.5 !px-3 text-sm hidden sm:inline-flex items-center gap-2"
+            onClick={() => setPaletteOpen(true)}
+            title="Quick actions (Cmd+K)"
+          >
+            Quick actions <span className="kbd-hint">⌘K</span>
+          </button>
           {profile.is_admin && <span className="admin-badge hidden sm:inline">Admin · Sakin</span>}
           <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => setLight((v) => !v)}>
             {light ? '🌙 Dark' : '☀️ Light'}
           </button>
           <span className="text-dim text-xs hidden md:inline">{profile.email}</span>
         </div>
-        <nav className="max-w-6xl mx-auto pt-3 flex flex-wrap gap-2">
+        <nav className="max-w-6xl mx-auto px-4 flex flex-wrap gap-x-5 gap-y-1">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold border ${tab === t.id ? 'tab-active border' : 'border-transparent text-dim'}`}
+              className={`nav-tab ${tab === t.id ? 'nav-tab-active' : ''}`}
             >
               {t.label}
             </button>
@@ -258,6 +278,7 @@ export default function App() {
       </main>
 
       <ReferralPanel jobId={referralJobId} userName={profile.full_name ?? ''} onClose={() => setReferralJobId(null)} />
+      {paletteOpen && <CommandPalette actions={paletteActions} onClose={() => setPaletteOpen(false)} />}
       <VoiceButton lang={voiceLang} onLangChange={setVoiceLang} onIntent={handleVoiceIntent} onReadTop={readTopAloud} />
 
       <footer className="max-w-6xl mx-auto px-4 pb-8 text-center text-dim text-xs">

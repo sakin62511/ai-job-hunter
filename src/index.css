@@ -1,16 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500;1,6..72,600&family=JetBrains+Mono:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,560;0,9..144,640;0,9..144,700;1,9..144,560;1,9..144,640&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 @import "tailwindcss";
 
-/* AI Job Hunter — premium LIGHT interface first (v9 glass language).
-   Warm off-white canvas, near-black ink, ONE deep teal-green accent spent
-   only on scores, CTAs and active states, one hot coral reserved for the
-   match % and NEW badges, italic serif for a single emphasised phrase per
-   headline. Dark mode is the option, not the default (body without
-   .light). Glass is a component, not a theme: one dark aurora band where
-   glass can actually work, the dark match card as the showpiece, a
-   floating pill nav, a glass status chip and the frosted sheet. Body
-   copy, review cards and forms stay solid — reading text never sits on
-   translucency. */
+/* AI Job Hunter — v11 "Editorial Command" (26 Dec 2026).
+   Paper canvas, near-black ink, ONE deep teal spent only on meaning
+   (strong scores, live states, active tabs), coral owns the match %,
+   Fraunces editorial serif for headlines, Manrope for UI, JetBrains Mono
+   for numbers. Primary CTAs are INK on the light canvas (Wellfound
+   pattern — a dark filled button reads "switched on"). Glass is retired
+   over data: the top match is a SOLID ink card (full contrast, no blur);
+   the aurora band is gone. Dark mode is the option, not the default
+   (body without .light). */
 
 :root {
   /* Dark tokens (body without .light). */
@@ -36,9 +35,10 @@
   --green-bg: rgb(74 222 128 / 0.14);
   --red: #ff9d8a;
   --red-bg: rgb(255 99 88 / 0.16);
-  --radius: 18px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -24px rgb(0 0 0 / 0.7);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 36px 72px -32px rgb(0 0 0 / 0.85);
+  --radius: 16px;
+  --radius-lg: 24px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -18px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 28px 56px -28px rgb(0 0 0 / 0.85);
   --glass-dark: rgb(10 20 18 / 0.55);
   --glass-nav: rgb(29 27 24 / 0.72);
   --glass-border: rgb(255 255 255 / 0.16);
@@ -48,31 +48,32 @@
 
 body.light {
   color-scheme: light;
-  --bg: #f7f6f3;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --surface-2: #f1efe9;
+  --surface-2: #f4f2ed;
   --field: #ffffff;
   --tint: rgb(15 118 110 / 0.09);
-  --text: #141414;
-  --dim: #5c5a54;
-  --border: #e5e2dc;
+  --text: #101210;
+  --dim: #5f615c;
+  --border: #e6e3db;
+  --border-strong: #d4d0c4;
   --accent: #0f766e;
   --accent-hover: #0b5f58;
   --on-accent: #ffffff;
   --highlight: #e4572e;
   --highlight-ink: #ffffff;
-  --ink: #141414;
-  --on-ink: #f7f6f3;
+  --ink: #101210;
+  --on-ink: #faf9f6;
   --amber: #9a6206;
   --amber-bg: rgb(245 176 65 / 0.16);
   --green: #15803d;
   --green-bg: rgb(34 197 94 / 0.12);
   --red: #b3372a;
   --red-bg: rgb(228 87 46 / 0.1);
-  --shadow: 0 1px 2px rgb(20 20 20 / 0.05), 0 16px 40px -24px rgb(20 20 20 / 0.25);
-  --shadow-lg: 0 2px 4px rgb(20 20 20 / 0.06), 0 36px 72px -32px rgb(20 20 20 / 0.35);
-  --glass-nav: rgb(247 244 238 / 0.72);
-  --glass-border-light: rgb(20 20 16 / 0.08);
+  --shadow: 0 1px 2px rgb(16 18 16 / 0.05), 0 10px 28px -18px rgb(16 18 16 / 0.2);
+  --shadow-lg: 0 2px 6px rgb(16 18 16 / 0.06), 0 28px 56px -28px rgb(16 18 16 / 0.3);
+  --glass-nav: rgb(250 249 246 / 0.85);
+  --glass-border-light: rgb(16 18 16 / 0.08);
 }
 
 html,
@@ -84,17 +85,16 @@ body {
   font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   color: var(--text);
+  /* One quiet top glow, nothing more — the canvas stays paper, not a gradient. */
   background:
-    radial-gradient(900px 480px at 88% -12%, rgb(45 212 191 / 0.1), transparent 62%),
-    radial-gradient(760px 520px at -18% 26%, rgb(228 87 46 / 0.08), transparent 62%),
+    radial-gradient(720px 320px at 50% -8%, rgb(15 118 110 / 0.07), transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
 
 body.light {
   background:
-    radial-gradient(900px 480px at 88% -12%, rgb(15 118 110 / 0.1), transparent 62%),
-    radial-gradient(760px 520px at -18% 26%, rgb(228 87 46 / 0.06), transparent 62%),
+    radial-gradient(720px 320px at 50% -8%, rgb(15 118 110 / 0.06), transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -117,8 +117,25 @@ select option {
 }
 
 .font-display {
-  font-family: "Newsreader", Georgia, serif;
-  letter-spacing: -0.01em;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+.display-hero {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  font-size: clamp(2.5rem, 5.5vw, 4rem);
+}
+/* Eyebrow label: 11px caps, wide tracking — the quiet section marker. */
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
 }
 .font-mono-num {
   font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -148,23 +165,35 @@ select option {
   border-radius: var(--radius);
 }
 .glass-hover {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 .glass-hover:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--border-strong);
   box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
 }
 
 /* ---- Buttons / inputs ---- */
+/* Primary CTA is INK on the light canvas (Wellfound pattern: a dark filled
+   button reads "switched on" against white). Teal stays the meaning color
+   (scores, live states), not the CTA color. In dark mode the primary is
+   teal, because ink-on-ink is invisible. */
 .btn-primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  color: var(--on-ink);
   font-weight: 700;
-  border-radius: 0.75rem;
-  padding: 0.6rem 1.1rem;
+  border-radius: 0.625rem;
+  padding: 0.65rem 1.2rem;
   transition: filter 0.15s ease, transform 0.1s ease, background 0.15s ease;
 }
 .btn-primary:hover {
+  background: #2b2e2b;
+}
+body:not(.light) .btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+body:not(.light) .btn-primary:hover {
   background: var(--accent-hover);
 }
 .btn-primary:disabled {
@@ -179,13 +208,14 @@ select option {
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 0.75rem;
-  padding: 0.6rem 1.1rem;
+  border-radius: 0.625rem;
+  padding: 0.65rem 1.2rem;
   font-weight: 600;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 .btn-ghost:hover {
   background: var(--tint);
+  border-color: var(--border-strong);
 }
 .btn-ghost:disabled {
   opacity: 0.5;
@@ -196,10 +226,11 @@ select option {
   width: 100%;
   background: var(--field);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.9rem;
+  border-radius: 0.625rem;
+  padding: 0.65rem 0.9rem;
   color: var(--text);
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input:focus {
   border-color: var(--accent);
@@ -419,6 +450,288 @@ body:not(.light) .glass-sheet .text-dim {
   .glass-chip { background: rgb(13 27 22 / 0.95); }
   .glass-sheet { background: var(--surface); }
   body:not(.light) .glass-nav { background: #1d1b18; }
+}
+
+/* ---- v11: Editorial Command ---- */
+
+/* Slim top bar: hairline bottom border, no floating pill. The wordmark is
+   Fraunces with a teal period (Wellfound's red-colon signature, in our
+   teal). Tabs are text links with a teal underline active state. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border-bottom: 1px solid var(--border);
+}
+.wordmark {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 1.15rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.nav-tab {
+  padding: 0.4rem 0.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.nav-tab:hover {
+  color: var(--text);
+}
+.nav-tab-active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.kbd-hint {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 0.375rem;
+  padding: 0.1rem 0.4rem;
+  color: var(--dim);
+  background: var(--surface-2);
+}
+
+/* Stat row: the Wellfound dark-stats-band idea, done light — one hero
+   number per block, hairline dividers, mono numerals. */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.stat-cell {
+  padding: 1rem 1.25rem;
+}
+.stat-cell + .stat-cell {
+  border-left: 1px solid var(--border);
+}
+.stat-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-num-hero {
+  color: var(--accent);
+}
+@media (max-width: 640px) {
+  .stat-num { font-size: 1.3rem; }
+  .stat-cell { padding: 0.75rem 0.9rem; }
+}
+.stat-label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-top: 0.25rem;
+}
+@media (max-width: 767px) {
+  .stat-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stat-cell:nth-child(3) {
+    border-left: none;
+  }
+  .stat-cell:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Featured top match: a SOLID ink card (full contrast, no blur) — the
+   v11 replacement for the glass-match showpiece over the aurora band. */
+.card-featured {
+  background: #101210;
+  color: #faf9f6;
+  border: 1px solid #101210;
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+}
+.card-featured .text-dim {
+  color: #b9bdb4;
+}
+.card-featured .stat-chip {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.14);
+  color: #e8e6df;
+}
+.card-featured .btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+}
+.card-featured .btn-primary:hover {
+  background: var(--accent-hover);
+}
+.card-featured .btn-ghost {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.16);
+  color: #faf9f6;
+}
+.card-featured .btn-ghost:hover {
+  background: rgb(255 255 255 / 0.14);
+  border-color: rgb(255 255 255 / 0.28);
+}
+.card-featured .eyebrow {
+  color: #ff7a4d;
+}
+
+/* Otta rule: green means it matches you, grey means it doesn't. */
+.chip-matched {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.chip-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--surface-2);
+  color: var(--dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.card-featured .chip-matched {
+  background: rgb(74 222 128 / 0.16);
+  color: #4ade80;
+  border-color: rgb(74 222 128 / 0.35);
+}
+.card-featured .chip-missing {
+  background: rgb(255 255 255 / 0.08);
+  color: #b9bdb4;
+  border-color: rgb(255 255 255 / 0.14);
+}
+
+/* Key-facts strip (Otta: facts first, one scannable row). */
+.fact-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  font-size: 0.875rem;
+  margin-top: 0.35rem;
+}
+.fact-strip .fact-sep {
+  color: var(--dim);
+  opacity: 0.6;
+}
+
+/* Auth split: dark ink brand panel beside the form. Mobile stacks with a
+   compact brand header on top. */
+.auth-split {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+}
+.auth-brand {
+  background: #101210;
+  color: #faf9f6;
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5rem;
+}
+.auth-brand .eyebrow {
+  color: #2dd4bf;
+}
+.auth-brand-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  font-size: 0.95rem;
+  color: #d8d5cc;
+}
+.auth-brand-proof b {
+  color: #faf9f6;
+}
+@media (max-width: 1023px) {
+  .auth-split {
+    grid-template-columns: 1fr;
+  }
+  .auth-brand {
+    padding: 2rem 1.5rem;
+    gap: 1.25rem;
+  }
+  .auth-brand-proof {
+    display: none;
+  }
+}
+
+/* Command palette (Cmd+K): frosted sheet, list with active-row tint. */
+.cmdk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(16 18 16 / 0.45);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18vh 1rem 1rem;
+}
+.cmdk-panel {
+  width: 100%;
+  max-width: 560px;
+  overflow: hidden;
+}
+.cmdk-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  padding: 0.9rem 1.1rem;
+  color: var(--text);
+}
+.cmdk-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding: 0.35rem;
+}
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.625rem;
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.cmdk-item-active {
+  background: var(--tint);
+}
+.cmdk-item .text-dim {
+  font-weight: 400;
+  font-size: 0.8rem;
 }
 
 /* ---- Motion ---- */

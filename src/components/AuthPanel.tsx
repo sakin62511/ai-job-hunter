@@ -26,7 +26,7 @@ function makeRecoveryCode(): string {
   return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
 }
 
-export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
+export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => void; authError?: string | null }) {
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -180,39 +180,85 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
     }
   }
 
-  // Recovery-code gate: shown once after sign-up. No way past it without
-  // ticking "I saved this code" — there is no email reset.
-  if (pendingCode) {
+  // Editorial split shell: dark ink brand panel beside the form. The
+  // sign-in screen is the first thing every new user sees — it has to sell
+  // trust, not just hold inputs. Mobile stacks with a compact brand header.
+  function AuthShell({ children }: { children: React.ReactNode }) {
     return (
-      <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
-        <h2 className="text-xl font-bold mb-2">Save your recovery code — now</h2>
-        <p className="text-dim text-sm mb-4">
-          This app has <b>no email password reset</b>. This code is the <b>only</b> way back into your account.
-          It will never be shown again. Write it down or store it in a password manager.
-        </p>
-        <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest text-sky-300 select-all">
-          {pendingCode}
+      <div className="auth-split">
+        <div className="auth-brand">
+          <div>
+            <p className="eyebrow">AI Job Hunter</p>
+            <h1 className="display-hero mt-5">
+              The job that fits.
+              <br />
+              <em style={{ color: '#2dd4bf' }}>With proof.</em>
+            </h1>
+            <p className="mt-4 text-[15px] leading-relaxed" style={{ color: '#d8d5cc' }}>
+              Real remote jobs, scored against your CV every day.
+            </p>
+          </div>
+          <div className="auth-brand-proof">
+            <p>
+              ✓ <b>Scores with reasons</b> — never a bare percentage.
+            </p>
+            <p>
+              ✓ <b>Resumes from your real experience</b> — nothing invented.
+            </p>
+            <p>
+              ✓ <b>Review before anything is sent.</b> Career-page applying only.
+            </p>
+          </div>
+          <p className="text-xs" style={{ color: '#8f8c82' }}>
+            First month free · No card required · Jobs via Remotive
+          </p>
         </div>
-        <label className="flex items-start gap-2 mt-4 text-sm cursor-pointer">
-          <input type="checkbox" checked={savedCode} onChange={(e) => setSavedCode(e.target.checked)} className="mt-1" />
-          <span>I saved this code — no email reset, without it I cannot get back in.</span>
-        </label>
-        {continueError && <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>{continueError}</p>}
-        <button className="btn-primary w-full mt-4" disabled={!savedCode || busy} onClick={handleContinueAfterSignup}>
-          {busy ? 'Checking session…' : 'Continue to the app'}
-        </button>
+        <div className="flex items-center justify-center p-4 sm:p-8">
+          <div className="w-full max-w-md">{children}</div>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="glass rounded-2xl p-6 max-w-lg mx-auto">
-      <h1 className="text-2xl font-bold">AI Job Hunter</h1>
-      <p className="text-dim text-sm mt-1 mb-5">
-        Job matches with proof — never invented, never auto-sent. First month free, no card required.
-      </p>
+  // Recovery-code gate: shown once after sign-up. No way past it without
+  // ticking "I saved this code" — there is no email reset.
+  if (pendingCode) {
+    return (
+      <AuthShell>
+        <div className="glass rounded-[20px] p-7">
+          <h2 className="font-display text-[28px] mb-2">Save your recovery code — now</h2>
+          <p className="text-dim text-sm mb-4">
+            This app has <b>no email password reset</b>. This code is the <b>only</b> way back into your account.
+            It will never be shown again. Write it down or store it in a password manager.
+          </p>
+          <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest text-sky-300 select-all">
+            {pendingCode}
+          </div>
+          <label className="flex items-start gap-2 mt-4 text-sm cursor-pointer">
+            <input type="checkbox" checked={savedCode} onChange={(e) => setSavedCode(e.target.checked)} className="mt-1" />
+            <span>I saved this code — no email reset, without it I cannot get back in.</span>
+          </label>
+          {continueError && <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>{continueError}</p>}
+          <button className="btn-primary w-full mt-4" disabled={!savedCode || busy} onClick={handleContinueAfterSignup}>
+            {busy ? 'Checking session…' : 'Continue to the app'}
+          </button>
+        </div>
+      </AuthShell>
+    );
+  }
 
-      <div className="flex gap-2 mb-5">
+  return (
+    <AuthShell>
+      {authError && <p className="text-sm text-center mb-4" style={{ color: 'var(--red)' }}>{authError}</p>}
+      <div className="glass rounded-[20px] p-7">
+        <h1 className="font-display text-[28px]">
+          {mode === 'signin' ? 'Welcome back' : mode === 'signup' ? 'Create your account' : 'Reset your password'}
+        </h1>
+        <p className="text-dim text-sm mt-1 mb-5">
+          Job matches with proof — never invented, never auto-sent. First month free, no card required.
+        </p>
+
+      <div className="flex flex-wrap gap-2 mb-5">
         {(['signin', 'signup', 'forgot'] as const).map((m) => (
           <button
             key={m}
@@ -220,7 +266,7 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
               setMode(m);
               setError(null);
             }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold border ${mode === m ? 'tab-active border' : 'border-transparent text-dim'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold border whitespace-nowrap ${mode === m ? 'tab-active border' : 'border-transparent text-dim'}`}
           >
             {m === 'signin' ? 'Sign in' : m === 'signup' ? 'Create account' : 'Forgot password'}
           </button>
@@ -263,6 +309,7 @@ export default function AuthPanel({ onAuthed }: { onAuthed: () => void }) {
         5 failed sign-in attempts lock the account for 15 minutes. Your data is scoped to your account only —
         signing out shows only the sign-in screen.
       </p>
-    </div>
+      </div>
+    </AuthShell>
   );
 }
