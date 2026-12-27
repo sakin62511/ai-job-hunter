@@ -106,6 +106,37 @@ function isLongFlat(text: string): boolean {
   return (text.match(/[.!?]\s+(?=[A-Z0-9"“])/g) ?? []).length >= 2;
 }
 
+/**
+ * Short comma-mixed line: one short line that mixes a degree with other
+ * content ("Frontend Developer, BSc Computer Science 2021, React and
+ * JavaScript"). Without this, the whole line dumps into Education on the
+ * degree signal alone — the same bug class as §2.1, for lines too short
+ * for the sentence split. Only fires when a degree is present; lines
+ * without one keep the old whole-line classification.
+ */
+function isCommaMixedDegree(text: string): boolean {
+  return text.length < 200 && text.includes(',') && DEGREE_RE.test(text) && !/[.!?]\s+[A-Z0-9"“]/.test(text);
+}
+
+/** Split a comma-mixed line into parts, folding a bare trailing year or
+ * year-range ("2018-2022", "2021") back onto the part before it — a bare
+ * year is a date for the previous item, not a job on its own. */
+function splitCommaParts(text: string): string[] {
+  const raw = text.split(/\s*,\s*/).map((s) => s.trim()).filter((s) => s.length > 0);
+  const out: string[] = [];
+  for (const part of raw) {
+    const prev = out[out.length - 1];
+    if (prev && /^(?:(?:19|20)\d{2})\s*(?:[–—-]|\bto\b)\s*(?:(?:19|20)\d{2}|present|now|current)?$/.test(part)) {
+      out[out.length - 1] = `${prev}, ${part}`;
+    } else if (prev && /^(?:19|20)\d{2}$/.test(part)) {
+      out[out.length - 1] = `${prev}, ${part}`;
+    } else {
+      out.push(part);
+    }
+  }
+  return out;
+}
+
 /** Skills from the lexicon found anywhere in the text (for the Skills section). */
 export function extractSkills(text: string): string[] {
   const lower = ` ${text.toLowerCase()} `;
@@ -180,6 +211,11 @@ export function parseCvText(rawText: string): CvSection[] {
       // whichever single section the first signal fires — usually Education
       // when a degree is mentioned.
       for (const sentence of splitSentences(line)) classifyLine(sentence);
+    } else if (isCommaMixedDegree(line)) {
+      // Short comma-mixed line with a degree in it: split on commas and
+      // classify EACH part, or the job title + skills dump into Education
+      // with the degree.
+      for (const part of splitCommaParts(line)) classifyLine(part);
     } else {
       classifyLine(line);
     }

@@ -110,12 +110,22 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
     setNotice(null);
     try {
       const res = await refreshJobs(userId, profile.target_roles);
-      if (cv) await rescoreAll(userId, cv, profile.target_roles);
+      let rescoreNote = '';
+      if (cv) {
+        try {
+          await rescoreAll(userId, cv, profile.target_roles);
+        } catch (re) {
+          // The fetch itself succeeded — don't report the whole refresh as
+          // failed when only the re-score did. Matches may be stale until
+          // the next refresh.
+          rescoreNote = ` Re-score failed (${(re as Error).message}) — matches may be stale; try Refresh again.`;
+        }
+      }
       await load();
       setNotice(
-        res.fetched > 0
+        (res.fetched > 0
           ? `Fetched ${res.fetched} fresh jobs and re-scored your matches.`
-          : 'Feed is already fresh (Remotive allows ~4 fetches a day) — re-scored your matches against the stored jobs.'
+          : 'Feed is already fresh (Remotive allows ~4 fetches a day) — re-scored your matches against the stored jobs.') + rescoreNote
       );
     } catch (e) {
       setNotice(
@@ -131,13 +141,26 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
     setTailoringId(score.job_id);
     setNotice(null);
     try {
-      const limits = await checkTailorLimits(userId);
-      if (!limits.allowed) {
-        setNotice(
-          limits.reason ??
-            `Daily tailor limit reached (${limits.used_today}/${limits.daily_limit}). The cap is enforced server-side — try again tomorrow.`
-        );
-        return;
+      // The 10/day cap counts NEW applications (the server trigger fires
+      // on INSERT only). Re-tailoring a job that already has a packet is
+      // an update, not a new application — it must not consume a slot or
+      // get blocked once the cap is hit. (Tracker re-tailor already works
+      // this way; the Dashboard used to check the cap unconditionally.)
+      const { data: existingApp } = await supabase
+        .from('applications')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('job_id', score.job_id)
+        .maybeSingle();
+      if (!existingApp) {
+        const limits = await checkTailorLimits(userId);
+        if (!limits.allowed) {
+          setNotice(
+            limits.reason ??
+              `Daily tailor limit reached (${limits.used_today}/${limits.daily_limit}). The cap is enforced server-side — try again tomorrow.`
+          );
+          return;
+        }
       }
       const packet = tailorPacket(cv, score.job, profile.target_roles);
       const { error } = await supabase.from('applications').upsert(

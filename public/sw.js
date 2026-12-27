@@ -46,7 +46,9 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put("./index.html", copy));
+          // Only cache a good response — caching a 404/500 shell would
+          // serve the error page offline until the next version bump.
+          if (response.ok) caches.open(VERSION).then((cache) => cache.put("./index.html", copy));
           return response;
         })
         .catch(async () => {

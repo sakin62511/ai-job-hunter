@@ -6,7 +6,7 @@
 // polish wording later; it is never required and never invents either.
 
 import { htmlToText, splitBullets, wordSet } from './text';
-import { SKILLS } from './skills';
+import { SKILLS, containsSkill } from './skills';
 import type { AtsResult, Job, MasterCv, TailoredPacket } from './types';
 import { scoreJob } from './scoring';
 
@@ -30,9 +30,10 @@ function bulletRelevance(bullet: string, jdWords: Set<string>): number {
 /** ATS heuristic check (Resume-Matcher style) — labelled as a heuristic. */
 export function atsCheck(resumeText: string, job: Job): AtsResult {
   const jdKeys = jdKeywords(job.description || '');
-  const resumeLower = resumeText.toLowerCase();
-  const matched = jdKeys.filter((k) => resumeLower.includes(k));
-  const missing = jdKeys.filter((k) => !resumeLower.includes(k));
+  // Word-boundary match (containsSkill), NOT substring: "java" must not
+  // count as matched from "JavaScript", "go" must not match "going".
+  const matched = jdKeys.filter((k) => containsSkill(resumeText, k));
+  const missing = jdKeys.filter((k) => !containsSkill(resumeText, k));
   const coverage = jdKeys.length === 0 ? 1 : matched.length / jdKeys.length;
 
   const parseNotes: string[] = [];
@@ -61,7 +62,6 @@ export function tailorPacket(cv: MasterCv, job: Job, targetRoles: string[]): Tai
   const usedBullets = ranked.slice(0, 8).map((r) => r.b);
 
   // 2) Flagged claims: JD requirements with NO evidence in the CV.
-  const cvLower = cvText.toLowerCase();
   const flagged_claims = score.missing
     .slice(0, 8)
     .map((m) => `The posting asks for "${m}" — your CV shows no evidence of it. Do not claim it.`);
@@ -80,7 +80,11 @@ export function tailorPacket(cv: MasterCv, job: Job, targetRoles: string[]): Tai
   const summaryLine = summarySection
     ? summarySection.body.split('\n')[0]
     : `Applicant for ${job.title} at ${job.company}.`;
-  const evidencedSkills = jdKeys.filter((k) => cvLower.includes(k));
+  // Word-boundary evidence check (containsSkill): a CV that says
+  // "JavaScript" does NOT evidence "java", and "going" does not evidence
+  // "go". Substring matching here used to put both on the SKILLS line
+  // while the scorer flagged them missing — a self-contradicting packet.
+  const evidencedSkills = jdKeys.filter((k) => containsSkill(cvText, k));
   const resumeLines: string[] = [];
   resumeLines.push(`TAILORED RESUME — ${job.title} at ${job.company}`);
   resumeLines.push('');
