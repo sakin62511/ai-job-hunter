@@ -146,7 +146,8 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div>
-        <h2 className="text-xl font-bold mb-4">CV Builder</h2>
+        <p className="eyebrow mb-1.5">Your master CV</p>
+        <h2 className="font-display text-[28px] mb-4">CV Builder</h2>
         {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
         {showPaste && (
@@ -199,10 +200,10 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
         <div className="glass rounded-2xl p-6 bg-white text-slate-900 min-h-[480px]">
           <h4 className="text-xl font-bold">{profile.full_name ?? 'Your Name'}</h4>
           <p className="text-slate-500 text-sm">{profile.target_roles[0] ?? 'Target role'}</p>
-          <hr className="my-4 border-blue-800" />
+          <hr className="my-4 border-[#0f766e]" />
           {sections.filter((s) => s.body.trim()).map((s) => (
             <div key={s.id} className="mb-4">
-              <h5 className="font-bold text-blue-800 text-sm tracking-wide">{s.title.toUpperCase()}</h5>
+              <h5 className="font-bold text-[#101210] text-sm tracking-wide">{s.title.toUpperCase()}</h5>
               <p className="whitespace-pre-wrap text-sm mt-1">{s.body}</p>
             </div>
           ))}

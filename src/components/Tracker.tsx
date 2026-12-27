@@ -105,8 +105,9 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
 
   return (
     <div>
+      <p className="eyebrow mb-1.5">Your pipeline</p>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <h2 className="text-xl font-bold mr-auto">Tracker</h2>
+        <h2 className="font-display text-[28px] mr-auto">Tracker</h2>
         <span className="text-dim text-sm hidden sm:inline">
           {active.length} active · {dueFollowUps.length} follow-up{dueFollowUps.length === 1 ? '' : 's'} due
         </span>
@@ -167,13 +168,20 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
       {view === 'kanban' && (
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {STAGES.map((stage) => {
+          // Every stage renders, even when empty — a pipeline reads as a
+          // pipeline (Huntr/Teal pattern). Empty columns get a quiet dashed
+          // slot instead of vanishing and leaving a holey grid.
           const list = active.filter((a) => a.stage === stage.id);
-          if (list.length === 0) return null;
           return (
             <section key={stage.id} className="glass rounded-2xl p-4">
               <h3 className="font-bold mb-3">
                 {stage.label} <span className="text-dim text-sm">({list.length})</span>
               </h3>
+              {list.length === 0 ? (
+                <p className="text-dim text-xs rounded-xl p-3 border border-dashed border-[var(--border)]">
+                  No applications here yet.
+                </p>
+              ) : (
               <div className="space-y-2">
                 {list.map((a) => (
                   <button key={a.id} onClick={() => setSelected(a)} className="w-full text-left rounded-xl p-3 border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--tint)]">
@@ -185,6 +193,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
                   </button>
                 ))}
               </div>
+              )}
             </section>
           );
         })}

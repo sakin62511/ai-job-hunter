@@ -144,7 +144,8 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
 
   return (
     <div className="glass rounded-2xl p-6 max-w-2xl mx-auto">
-      <h2 className="text-xl font-bold">Welcome — let’s set up your hunt</h2>
+      <p className="eyebrow mb-1.5">First run</p>
+      <h2 className="font-display text-[28px]">Welcome — let’s set up your hunt</h2>
       <p className="text-dim text-sm mt-1 mb-5">Three quick steps, then you land on scored matches — not an empty board.</p>
       <div className="flex gap-2 mb-6 text-xs font-semibold">
         {[1, 2, 3].map((n) => (

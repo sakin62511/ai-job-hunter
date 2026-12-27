@@ -222,7 +222,7 @@ export default function App() {
           </button>
           <span className="text-dim text-xs hidden lg:inline">{profile.email}</span>
         </div>
-        <nav className="max-w-6xl mx-auto px-4 flex flex-wrap gap-x-5 gap-y-1">
+        <nav className="nav-scroll max-w-6xl mx-auto px-4 flex gap-x-5 overflow-x-auto">
           {tabs.map((t) => (
             <button
               key={t.id}

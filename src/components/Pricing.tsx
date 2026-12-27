@@ -48,20 +48,21 @@ export default function Pricing({ profile }: { profile: Profile }) {
 
   return (
     <div>
-      <h2 className="text-xl font-bold">Pricing</h2>
+      <p className="eyebrow mb-1.5">Plans</p>
+      <h2 className="font-display text-[28px]">Pricing</h2>
       <p className="text-dim text-sm mt-1">
         First month free for every new user — no card required. The free plan stays generous after that (tracker,
         5 tailored applications a month, ATS score), so nobody is forced to pay to keep using the product.
       </p>
 
       {trialActive && (
-        <p className="mt-3 text-sm bg-emerald-500/15 border border-emerald-400/40 rounded-xl p-3">
+        <p className="mt-3 text-sm rounded-xl p-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>
           Your free month is active — {trialDays} day(s) left (ends {trialEnds!.toLocaleDateString()}). After that you
           move to the free plan unless you choose a paid plan.
         </p>
       )}
 
-      <div className="bg-amber-500/10 border border-amber-400/40 rounded-xl p-3 text-sm mt-4">
+      <div className="rounded-xl p-3 text-sm mt-4" style={{ background: 'var(--amber-bg)', border: '1px solid color-mix(in srgb, var(--amber) 45%, transparent)' }}>
         Payments are not live yet — you will not be charged anything. Billing (Paddle or Lemon Squeezy) is being
         verified first; we will ask before any payment is ever taken. No money-back or cancellation terms are promised
         here until billing exists.
@@ -69,7 +70,19 @@ export default function Pricing({ profile }: { profile: Profile }) {
 
       <div className="grid gap-4 md:grid-cols-3 mt-5">
         {PLANS.map((p) => (
-          <div key={p.id} className={`glass rounded-2xl p-5 ${p.highlight ? 'ring-2 ring-sky-400' : ''}`}>
+          <div
+            key={p.id}
+            className="glass rounded-2xl p-5 relative"
+            style={p.highlight ? { border: '2px solid var(--ink)' } : undefined}
+          >
+            {p.highlight && (
+              <span
+                className="absolute -top-3 left-5 text-[11px] font-extrabold tracking-[0.12em] uppercase rounded-full px-2.5 py-1"
+                style={{ background: 'var(--ink)', color: 'var(--on-ink)' }}
+              >
+                Most popular
+              </span>
+            )}
             <h3 className="font-bold text-lg">{p.name}</h3>
             <p className="mt-2">
               <span className="text-3xl font-bold">{p.price}</span>
@@ -82,7 +95,7 @@ export default function Pricing({ profile }: { profile: Profile }) {
               ))}
             </ul>
             <button className="btn-ghost w-full mt-5 text-sm" disabled>
-              {p.highlight ? 'Most popular — billing coming soon' : 'Billing coming soon'}
+              Billing coming soon
             </button>
           </div>
         ))}

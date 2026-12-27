@@ -81,7 +81,8 @@ export default function Settings({ userId, profile, onSignOut }: Props) {
 
   return (
     <div className="max-w-2xl">
-      <h2 className="text-xl font-bold mb-4">Settings</h2>
+      <p className="eyebrow mb-1.5">Account</p>
+      <h2 className="font-display text-[28px] mb-4">Settings</h2>
       {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       <section className="glass rounded-2xl p-5 mb-4">

@@ -32,18 +32,20 @@ interface Props {
   voiceSignal?: { kind: 'refresh' | 'tailor-best'; nonce: number } | null;
 }
 
-/** Score ring: coral owns the %, ring colour owns the band. */
-function ScoreRing({ score, band, size = 64 }: { score: number; band: 'strong' | 'moderate' | 'skip'; size?: number }) {
+/** Score ring: coral owns the %, ring colour owns the band. Strong uses the
+    theme accent (deep teal on the light canvas) — except on the solid-ink
+    featured card, where the light teal reads on ink. */
+function ScoreRing({ score, band, size = 64, onInk = false }: { score: number; band: 'strong' | 'moderate' | 'skip'; size?: number; onInk?: boolean }) {
   const r = (size / 2 - 6);
   const c = 2 * Math.PI * r;
-  const ring = band === 'strong' ? '#2dd4bf' : band === 'moderate' ? '#f5b041' : '#94a3b8';
+  const ring = band === 'strong' ? (onInk ? '#2dd4bf' : 'var(--accent)') : band === 'moderate' ? '#f5b041' : '#94a3b8';
   const cx = size / 2;
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} aria-label={`${score} out of 100`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90">
         <circle cx={cx} cy={cx} r={r} fill="none" stroke="rgba(148,163,184,0.3)" strokeWidth="5" />
         <circle
-          cx={cx} cy={cx} r={r} fill="none" stroke={ring} strokeWidth="5" strokeLinecap="round"
+          cx={cx} cy={cx} r={r} fill="none" style={{ stroke: ring }} strokeWidth="5" strokeLinecap="round"
           strokeDasharray={`${(score / 100) * c} ${c}`}
         />
       </svg>
@@ -218,7 +220,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
             <p className="fact-strip">
               <span className="font-bold text-[15px]">{formatSalary(sal)}</span>
               {sal.label === 'Market est.' && (
-                <a className="underline text-xs" style={{ color: '#38bdf8' }} href={sal.source_url ?? undefined} target="_blank" rel="noreferrer">
+                <a className="underline text-xs" style={{ color: featured ? '#5eead4' : 'var(--accent)' }} href={sal.source_url ?? undefined} target="_blank" rel="noreferrer">
                   verify on Levels.fyi
                 </a>
               )}
@@ -240,7 +242,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
             </p>
           </div>
           <div className="flex flex-col items-center gap-1.5">
-            <ScoreRing score={s.score} band={band} size={featured ? 80 : 64} />
+            <ScoreRing score={s.score} band={band} size={featured ? 80 : 64} onInk={featured} />
             <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${band === 'strong' ? 'badge-strong' : band === 'moderate' ? 'badge-moderate' : 'badge-skip'}`}>
               {band === 'strong' ? 'Strong' : band === 'moderate' ? 'Worth a look' : 'Probably skip'}
             </span>

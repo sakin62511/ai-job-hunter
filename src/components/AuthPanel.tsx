@@ -231,7 +231,7 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
             This app has <b>no email password reset</b>. This code is the <b>only</b> way back into your account.
             It will never be shown again. Write it down or store it in a password manager.
           </p>
-          <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest text-sky-300 select-all">
+          <div className="bg-black/30 rounded-xl p-4 text-center font-mono text-2xl tracking-widest select-all" style={{ color: '#5eead4' }}>
             {pendingCode}
           </div>
           <label className="flex items-start gap-2 mt-4 text-sm cursor-pointer">
