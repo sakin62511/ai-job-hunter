@@ -1,8 +1,17 @@
 # Cloudflare Pages — build settings.
-# Dashboard path (recommended first time): Workers & Pages → Create →
-# Pages → Connect to Git → select this repo → Framework preset: Vite →
-# Build command: npm run build → Build output directory: dist →
-# add the VITE_ env vars from .env.example → Save and Deploy.
-# Or from the CLI: npx wrangler pages deploy dist --project-name ai-job-hunter
+# This file is the SOURCE OF TRUTH for the Pages project configuration
+# (Cloudflare docs: once a Wrangler file is used, the dashboard fields for
+# the same settings cannot be edited, and dashboard env vars are NOT loaded
+# into the build — the build log reads "Build environment variables:
+# (none found)"). That is why the dashboard vars alone never reached the
+# build: the two VITE_ values must live here, in [vars], so the build
+# system exports them to `npm run build` and Vite inlines them.
+# Both values are public-safe by design: the Supabase URL and anon key are
+# client keys inlined into the public bundle; RLS enforces access. The
+# service_role key must NEVER appear here.
 name = "ai-job-hunter"
 pages_build_output_dir = "dist"
+
+[vars]
+VITE_SUPABASE_URL = "https://xrbrbdenlbzlxfikqeji.supabase.co"
+VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhyYnJiZGVubGJ6bHhmaWtxZWppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NzgwMjcsImV4cCI6MjExMzI1NDAyN30.xA_-9xHBxq9nYMUjkHSBCiwcOAl4zcnJ3pzTkaClyyM"
