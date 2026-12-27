@@ -9,8 +9,8 @@
 // Exits non-zero on any failed assertion.
 
 import { scoreJob, postingAge, sponsorshipSignal } from '../src/lib/scoring';
-import { tailorPacket, atsCheck, buildInterviewPrep } from '../src/lib/tailoring';
-import { salaryInfo, parseSalary } from '../src/lib/salary';
+import { tailorPacket, atsCheck, buildInterviewPrep, evidenceFor } from '../src/lib/tailoring';
+import { salaryInfo, parseSalary, formatSalary } from '../src/lib/salary';
 import { countNonLatin, cvMeaningfulLength } from '../src/lib/text';
 import { checkPdf } from '../src/lib/pdf';
 import { parseVoiceCommand } from '../src/lib/voice';
@@ -197,6 +197,97 @@ check('tailor: Java + Go still flagged as missing', jsPacket.flagged_claims.some
 const jsAts = atsCheck('JavaScript developer with React experience. Built web apps with JavaScript.', javaJob);
 check('ats: java NOT matched from JavaScript', !jsAts.matched_keywords.includes('java'), JSON.stringify(jsAts.matched_keywords));
 check('ats: java listed missing', jsAts.missing_keywords.includes('java'));
+
+console.log('— DeepSeek P0 evidence (28 Dec user test) —');
+// The test CV from the 28 Dec end-to-end test: video editor, CapCut /
+// Premiere, short-form video, AI-assisted clipping, captions, colour
+// grading (British spelling).
+const TEST_CV: MasterCv = {
+  id: 'test-cv',
+  user_id: 'test',
+  raw_text: [
+    'SUMMARY',
+    'Video Editor with 2 years of experience editing short-form video for Facebook pages.',
+    'EXPERIENCE',
+    'Video Editor, freelance (2024–present): Edited 100+ short-form videos in CapCut and Premiere Pro; added captions and colour grading; AI-assisted clipping to find the best moments.',
+    'SKILLS',
+    'CapCut, Premiere Pro, short-form video, captions, colour grading, video editing',
+  ].join('\n'),
+  sections: [],
+  version: 1,
+  updated_at: new Date().toISOString(),
+};
+const VIDEO_JOB: Job = {
+  ...JOB,
+  id: 'job-video',
+  title: 'Short-form Video Editor',
+  company: 'ClipCo',
+  description:
+    'We need a short-form video editor for our social channels. You will edit videos in CapCut and Premiere Pro, add captions, and handle colour grading for every cut. Remote, full-time.',
+  tags: ['video editing'],
+  salary_raw: null,
+  salary_min: null,
+  salary_max: null,
+  salary_currency: null,
+};
+const MARKETING_JOB: Job = {
+  ...JOB,
+  id: 'job-mkt',
+  title: 'Content Marketing Manager',
+  company: 'MarketCo',
+  description:
+    'Own our content marketing for short-form video: plan the social media calendar, write copywriting briefs, run email marketing and SEO. Grow organic traffic.',
+  tags: ['marketing'],
+  salary_raw: null,
+  salary_min: null,
+  salary_max: null,
+  salary_currency: null,
+};
+const DEV_JOB: Job = {
+  ...JOB,
+  id: 'job-dev',
+  title: 'Backend Engineer (Go)',
+  company: 'DevCo',
+  description:
+    'Build microservices in Go with PostgreSQL and Docker. Experience with Go and Kubernetes required. We are ready to go live next quarter.',
+  tags: ['backend'],
+  salary_raw: null,
+  salary_min: null,
+  salary_max: null,
+  salary_currency: null,
+};
+const vidScore = scoreJob(TEST_CV.raw_text, VIDEO_JOB, ['Video Editor']);
+const mktScore = scoreJob(TEST_CV.raw_text, MARKETING_JOB, ['Video Editor']);
+const devScore = scoreJob(TEST_CV.raw_text, DEV_JOB, ['Video Editor']);
+console.log(`  video=${vidScore.score} marketing=${mktScore.score} dev=${devScore.score}`);
+check('P0-2: three jobs score differently (not a flat 13)', vidScore.score !== mktScore.score && mktScore.score !== devScore.score && vidScore.score !== devScore.score, `video=${vidScore.score} mkt=${mktScore.score} dev=${devScore.score}`);
+check('P0-2: video job scores highest for a video CV', vidScore.score > mktScore.score && vidScore.score > devScore.score, `video=${vidScore.score}`);
+check('P0-2: video job shows matched CV skills', vidScore.matched.includes('capcut') && vidScore.matched.includes('premiere') && vidScore.matched.includes('captions'), vidScore.matched.join(', '));
+check('P0-2: colour grading matches despite British spelling', vidScore.matched.includes('colour grading'), vidScore.matched.join(', '));
+check('P0-2: dev job shows go/kubernetes missing, not matched', devScore.missing.includes('go') && !devScore.matched.includes('go'), devScore.matched.join(', '));
+const emptyScore = scoreJob('', VIDEO_JOB, ['Video Editor']);
+check('P0-2: no CV means no score (never a fake 13)', emptyScore.score === 0 && /No CV/.test(emptyScore.reasons[0] ?? ''), `score=${emptyScore.score}`);
+
+check("P0-1: 'go' the verb does not match the skill", !containsSkill('We are ready to go live next quarter.', 'go'));
+check("P0-1: 'Go' the language still matches", containsSkill('Build microservices in Go with PostgreSQL.', 'go'));
+check("P0-1: 'rest' the English word does not match", !containsSkill('the rest of the team will review it', 'rest'));
+check("P0-1: 'REST' the API still matches", containsSkill('We use REST APIs daily.', 'rest'));
+const ev = evidenceFor(TEST_CV, VIDEO_JOB);
+check('P0-1: every matched skill traces to a CV line', ev.length > 0 && ev.every((e) => TEST_CV.raw_text.includes(e.source.replace('…', '')) && containsSkill(e.source, e.skill)), JSON.stringify(ev));
+const devPacket = tailorPacket(TEST_CV, DEV_JOB, ['Video Editor']);
+// Outside the job title itself, the letter must never name 'go': the
+// fallback sentence names no skills at all when nothing is matched.
+const letterNoTitle = devPacket.cover_letter.replace(/Backend Engineer \(Go\)/g, '');
+check('P0-1: cover letter never asserts an unevidenced skill', !/\bgo\b/i.test(letterNoTitle), devPacket.cover_letter.split('\n')[2] ?? '');
+check('P0-1: go is flagged, not claimed, for the dev job', devPacket.flagged_claims.some((f) => /"go"/i.test(f)));
+const devPrep = buildInterviewPrep(TEST_CV, DEV_JOB);
+check('P0-1: interview prep never asks about an unevidenced skill', !/\bgo\b/i.test(devPrep.questions[1].q), devPrep.questions[1].q);
+const vidPrep = buildInterviewPrep(TEST_CV, VIDEO_JOB);
+check('P0-1: interview prep asks about an evidenced skill when one exists', /capcut|premiere|captions|colour grading|video editor/i.test(vidPrep.questions[1].q), vidPrep.questions[1].q);
+
+check('P3: decimal-comma salary parses ($35,3k = $35.3k)', (() => { const p = parseSalary('$35,3k - $52k'); return p.min === 35300 && p.max === 52000; })());
+check('P3: listed salary normalises to $35,300 – $52,000', formatSalary({ listed: '$35,3k- $52k', estimate_min: null, estimate_max: null, currency: 'USD', label: 'Listed', source_url: null }) === '$35,300 – $52,000');
+check('P3: $120k - $150k formats to $120,000 – $150,000', formatSalary(sal) === '$120,000 – $150,000');
 
 console.log('— re-score dedupe + dismissed preservation (round-2 fix) —');
 const dupScores = [

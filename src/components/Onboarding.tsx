@@ -204,8 +204,25 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
           <input className="input mt-2" placeholder="e.g. Remote, USA, UK" value={locations} onChange={(e) => setLocations(e.target.value)} />
           <div className="flex gap-2 mt-4">
             <button className="btn-ghost" onClick={() => setStep(1)}>Back</button>
-            <button className="btn-primary" disabled={!roles.trim()} onClick={() => setStep(3)}>
-              Continue
+            <button
+              className="btn-primary"
+              disabled={!roles.trim() || busy}
+              onClick={async () => {
+                // Save roles NOW, not only at finish (P1-7): if the user
+                // leaves after step 2, the roles must already be stored.
+                setError(null);
+                setBusy(true);
+                try {
+                  await saveProfileAndCv();
+                  setStep(3);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Saving…' : 'Continue'}
             </button>
           </div>
         </>
@@ -217,8 +234,8 @@ export default function Onboarding({ userId, profile, onDone, onOpenBuilder }: P
             Ready. We will fetch today’s remote jobs, score each one against your CV with reasons, and open your
             ranked matches.
           </p>
-          {status && <p className="text-sm mt-3" style={{ color: 'var(--accent)' }}>{status}</p>}
-          {error && <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>{error}</p>}
+          {status && <p className="text-sm mt-3 break-words" style={{ color: 'var(--accent)' }}>{status}</p>}
+          {error && <p className="text-sm mt-3 break-words" style={{ color: 'var(--red)' }}>{error}</p>}
           <div className="flex gap-2 mt-4">
             <button className="btn-ghost" onClick={() => setStep(2)}>Back</button>
             <button className="btn-primary" disabled={busy} onClick={finish}>

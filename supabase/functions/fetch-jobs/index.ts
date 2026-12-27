@@ -64,7 +64,13 @@ function stripHtml(html: string): string {
 
 function parseSalary(raw: string | null): { min: number | null; max: number | null; currency: string | null } {
   if (!raw) return { min: null, max: null, currency: null };
-  const nums = (raw.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*k?/gi) || [])
+  // Decimal comma ("$35,3k" = $35.3k): a comma followed by 1–2 digits
+  // before a "k", a dash or the end is a decimal point, not a thousands
+  // separator. (Same rule as the client parser in src/lib/salary.ts.)
+  const normalized = raw
+    .replace(/(\d),(\d{1,2})(?=\s*k\b|\s*(?:-|–|—)\s*|\s*$)/g, '$1.$2')
+    .replace(/,/g, '');
+  const nums = (normalized.match(/(\d+(?:\.\d+)?)\s*k?/gi) || [])
     .map((n) => {
       const v = parseFloat(n);
       return /k/i.test(n) ? v * 1000 : v;

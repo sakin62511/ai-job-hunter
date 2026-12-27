@@ -23,7 +23,14 @@ const MARKET_RANGES: Record<string, [number, number]> = {
 
 export function parseSalary(raw: string | null): { min: number | null; max: number | null; currency: string | null } {
   if (!raw) return { min: null, max: null, currency: null };
-  const nums = raw.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*k?/gi) || [];
+  // Decimal comma ("$35,3k" = $35.3k): a comma followed by 1–2 digits
+  // before a "k", a dash or the end is a decimal point, not a thousands
+  // separator. Convert it first, then strip the remaining (thousands)
+  // commas — without this "$35,3k" parsed as $353,000.
+  const normalized = raw
+    .replace(/(\d),(\d{1,2})(?=\s*k\b|\s*(?:-|–|—)\s*|\s*$)/g, '$1.$2')
+    .replace(/,/g, '');
+  const nums = normalized.match(/(\d+(?:\.\d+)?)\s*k?/gi) || [];
   const values = nums
     .map((n) => {
       const v = parseFloat(n);
@@ -68,7 +75,22 @@ export function salaryInfo(job: {
 }
 
 export function formatSalary(info: SalaryInfo): string {
-  if (info.listed) return info.listed;
+  if (info.listed) {
+    // Listed salaries come verbatim from the posting and are often
+    // malformed ("$35,3k- $52k", "Full-time" ranges, missing spaces) —
+    // normalise through the parser so the card never shows the raw
+    // string. Unparseable strings fall back to a cleaned-up raw form.
+    const p = parseSalary(info.listed);
+    if (p.min && p.max) {
+      const sym = p.currency === 'GBP' ? '£' : p.currency === 'EUR' ? '€' : '$';
+      return `${sym}${p.min.toLocaleString()} – ${sym}${p.max.toLocaleString()}`;
+    }
+    if (p.min) {
+      const sym = p.currency === 'GBP' ? '£' : p.currency === 'EUR' ? '€' : '$';
+      return `${sym}${p.min.toLocaleString()}+`;
+    }
+    return info.listed.replace(/\s*[-–—]\s*/g, ' – ').replace(/\s+/g, ' ').trim();
+  }
   if (info.estimate_min && info.estimate_max) {
     return `$${info.estimate_min.toLocaleString()} – $${info.estimate_max.toLocaleString()} / yr (${info.label})`;
   }

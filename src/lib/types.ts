@@ -150,11 +150,15 @@ export interface TailorLimits {
 // What the deterministic tailoring engine returns. Nothing here is sent
 // anywhere — the packet sits in the review queue until the user applies
 // on the employer's own posting and presses "I've submitted…".
+// `evidence` (DeepSeek P0-1): every matched skill traced to its verbatim
+// CV source line, so each claim in the packet can be checked against
+// its source. A claim with no entry here is not in the CV.
 export interface TailoredPacket {
   resume_text: string;
   cover_letter: string;
   flagged_claims: string[];
   used_bullets: string[];
+  evidence: { skill: string; source: string }[];
   ats: AtsResult;
 }
 

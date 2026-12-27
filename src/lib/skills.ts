@@ -3,6 +3,9 @@
 // user sees comes from this list, so scores are explainable. Covers the
 // role families the product targets first (engineering, data, design,
 // product, marketing, sales, support, ops, finance).
+//
+// BRITISH SPELLINGS: the test CV writes "colour grading" — both spellings
+// are listed so a CV is never scored down for its spelling.
 
 export const SKILLS: string[] = [
   // Engineering
@@ -20,7 +23,8 @@ export const SKILLS: string[] = [
   'figma', 'sketch', 'adobe xd', 'photoshop', 'illustrator', 'ui design', 'ux design', 'ux research', 'prototyping',
   'design systems', 'user research', 'wireframing', 'interaction design', 'motion design', 'video editing', 'video editor',
   'premiere pro', 'premiere', 'after effects', 'capcut', 'davinci resolve', 'da vinci resolve', 'final cut pro',
-  'filmora', 'short-form video', 'video production', 'motion graphics', 'color grading', 'captions', 'subtitles',
+  'filmora', 'short-form video', 'video production', 'motion graphics', 'color grading', 'colour grading',
+  'color correction', 'colour correction', 'captions', 'subtitles',
   'content creation', 'canva', 'branding',
   // Product / PM
   'product management', 'roadmap', 'user stories', 'product strategy', 'stakeholder management', 'prioritization',
@@ -48,10 +52,24 @@ export function escapeRegExp(s: string): string {
  * never evidences (and the ATS would count them as matched) while the
  * scorer — which already uses this boundary rule — flags them missing.
  * Keep all three engines on this helper.
+ *
+ * Two words need more than a boundary, because they are also ordinary
+ * English words (DeepSeek P0-1, 28 Dec user test: the interview prep
+ * asked "How have you used go in real work?" — the JD only contained the
+ * verb "go", and the cover letter asserted "cross-functional" from a
+ * passing mention):
+ *  - "go": the language is written capitalised ("Experience with Go");
+ *    the verb is lowercase ("go to market", "ready to go"). Match only
+ *    a capitalised standalone "Go".
+ *  - "rest": the API is written in capitals ("REST APIs"); "rest" the
+ *    English word is lowercase. Match only an all-caps "REST".
  */
 export function containsSkill(text: string, skill: string): boolean {
+  const lower = skill.toLowerCase();
+  if (lower === 'go') return /\bGo\b/.test(text);
+  if (lower === 'rest') return /\bREST\b/.test(text);
   const padded = ` ${text.toLowerCase()} `;
-  const re = new RegExp(`(^|[^a-z0-9+#])${escapeRegExp(skill.toLowerCase())}([^a-z0-9+#]|$)`, 'i');
+  const re = new RegExp(`(^|[^a-z0-9+#])${escapeRegExp(lower)}([^a-z0-9+#]|$)`, 'i');
   return re.test(padded);
 }
 

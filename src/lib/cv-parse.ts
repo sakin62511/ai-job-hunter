@@ -3,7 +3,7 @@
 // Fixes the old behaviour (whole CV dumped into Summary + Experience,
 // Skills/Education left empty) in both Onboarding and CV Builder.
 
-import { SKILLS } from './skills';
+import { SKILLS, containsSkill } from './skills';
 import type { CvSection } from './types';
 
 const HEADINGS: { kind: CvSection['kind']; re: RegExp }[] = [
@@ -139,11 +139,7 @@ function splitCommaParts(text: string): string[] {
 
 /** Skills from the lexicon found anywhere in the text (for the Skills section). */
 export function extractSkills(text: string): string[] {
-  const lower = ` ${text.toLowerCase()} `;
-  return SKILLS.filter((s) => {
-    const re = new RegExp(`(^|[^a-z0-9+#])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9+#]|$)`, 'i');
-    return re.test(lower);
-  });
+  return SKILLS.filter((s) => containsSkill(text, s));
 }
 
 /**

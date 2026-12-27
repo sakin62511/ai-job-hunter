@@ -201,8 +201,13 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
   }
 
   const active = scores.filter((s) => !s.dismissed);
-  const strongCount = active.filter((s) => s.score >= 70).length;
-  const topMatch = filter === 'all' && !remoteOnly && !hideStale
+  // P0-2 (DeepSeek, 28 Dec user test): scores are only real when a CV
+  // exists to score against. Without one the old code still showed the
+  // stored rows — a flat 13/100 for every job — which looked like a real
+  // personal score. Gate EVERYTHING on `cv`: no CV, no numbers.
+  const scored = Boolean(cv);
+  const strongCount = scored ? active.filter((s) => s.score >= 70).length : 0;
+  const topMatch = scored && filter === 'all' && !remoteOnly && !hideStale
     ? [...active].sort((a, b) => b.score - a.score).find((s) => s.score >= 70) ?? null
     : null;
 
@@ -226,18 +231,23 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
     const sponsor = sponsorshipSignal(job.description);
     const sal = salaryInfo(job);
     const band = s.score >= 70 ? 'strong' : s.score >= 50 ? 'moderate' : 'skip';
+    // Meta line: build from parts and normalise "·" spacing inside the
+    // raw values — a posting with job_type "Full-time ·Remote" used to
+    // render "Full-time ·Remote" with no space.
+    const metaParts = [job.company, job.location, job.remote ? 'Remote' : null, job.job_type]
+      .filter(Boolean)
+      .map((p) => String(p).replace(/\s*·\s*/g, ' · ').trim());
     return (
       <article key={s.id} className={featured ? 'card-featured p-6 rise' : 'glass rounded-2xl p-5 glass-hover rise'}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             {featured && <p className="eyebrow mb-2">Top match today</p>}
-            <h3 className="font-bold text-[19px] leading-snug tracking-tight">{job.title}</h3>
-            <p className="text-dim text-sm mt-0.5">
-              {job.company}
-              {job.location ? ` · ${job.location}` : ''}
-              {job.remote ? ' · Remote' : ''}
-              {job.job_type ? ` · ${job.job_type}` : ''}
-            </p>
+            <h3 className="font-bold text-[19px] leading-snug tracking-tight">
+              <a href={job.url} target="_blank" rel="noreferrer" className="hover:underline" title="Open the employer posting">
+                {job.title}
+              </a>
+            </h3>
+            <p className="text-dim text-sm mt-0.5">{metaParts.join(' · ')}</p>
             {/* Key facts first (Otta): salary, age and sponsorship in one
                 scannable strip, ahead of the reasons. */}
             <p className="fact-strip">
@@ -265,10 +275,22 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
             </p>
           </div>
           <div className="flex flex-col items-center gap-1.5">
-            <ScoreRing score={s.score} band={band} size={featured ? 80 : 64} onInk={featured} />
-            <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${band === 'strong' ? 'badge-strong' : band === 'moderate' ? 'badge-moderate' : 'badge-skip'}`}>
-              {band === 'strong' ? 'Strong' : band === 'moderate' ? 'Worth a look' : 'Probably skip'}
-            </span>
+            {scored ? (
+              <>
+                <ScoreRing score={s.score} band={band} size={featured ? 80 : 64} onInk={featured} />
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${band === 'strong' ? 'badge-strong' : band === 'moderate' ? 'badge-moderate' : 'badge-skip'}`}>
+                  {band === 'strong' ? 'Strong' : band === 'moderate' ? 'Worth a look' : 'Probably skip'}
+                </span>
+              </>
+            ) : (
+              // No CV = no score, shown honestly (P0-2): the old code
+              // showed the stored number (a flat 13) as if it were a
+              // personal match. Unscored jobs keep their facts, never a
+              // fake percentage.
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full border" title="Add your CV to score this job">
+                Unscored
+              </span>
+            )}
           </div>
         </div>
 
@@ -276,28 +298,36 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
           Checked {fmtDate(job.fetched_at)} · Source: Remotive → employer career page
         </p>
 
-        <div className="mt-3">
-          <p className="eyebrow mb-1.5">Why this matches</p>
-          <ul className="text-sm space-y-1">
-            {s.reasons.map((r, i) => (
-              <li key={i} className="text-dim">• {r}</li>
-            ))}
-          </ul>
-        </div>
-        {s.matched.length > 0 && (
-          <p className="text-xs mt-2.5 flex flex-wrap gap-1.5 items-center">
-            <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
-            {s.matched.map((m) => (
-              <span key={m} className="chip-matched">✓ {m}</span>
-            ))}
-          </p>
-        )}
-        {s.missing.length > 0 && (
-          <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
-            <span className="font-bold text-dim">Missing:</span>
-            {s.missing.map((m) => (
-              <span key={m} className="chip-missing">{m}</span>
-            ))}
+        {scored ? (
+          <>
+            <div className="mt-3">
+              <p className="eyebrow mb-1.5">Why this matches</p>
+              <ul className="text-sm space-y-1">
+                {s.reasons.map((r, i) => (
+                  <li key={i} className="text-dim">• {r}</li>
+                ))}
+              </ul>
+            </div>
+            {s.matched.length > 0 && (
+              <p className="text-xs mt-2.5 flex flex-wrap gap-1.5 items-center">
+                <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
+                {s.matched.map((m) => (
+                  <span key={m} className="chip-matched">✓ {m}</span>
+                ))}
+              </p>
+            )}
+            {s.missing.length > 0 && (
+              <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
+                <span className="font-bold text-dim">Missing:</span>
+                {s.missing.map((m) => (
+                  <span key={m} className="chip-missing">{m}</span>
+                ))}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-dim text-sm mt-3">
+            Unscored — add your CV in the CV Builder tab and this job gets a real score with reasons.
           </p>
         )}
 
@@ -344,6 +374,10 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
               Last checked {fmtDate(lastChecked)} · {jobCount} jobs in the feed ·{' '}
               {lastChecked ? 'freshness verified against the posting date' : 'press Refresh jobs to fill the feed'}
               {' · '}Alerts on for: {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'no target roles yet — set them in Settings'}
+            </p>
+            <p className="text-dim text-xs mt-1">
+              Jobs come from the shared Remotive feed — the same postings for every user. Scores are personal: they
+              come only from your CV, never from the shared pool.
             </p>
           </div>
           <button className="btn-primary" disabled={refreshing} onClick={handleRefresh}>
@@ -396,7 +430,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         </button>
       </div>
 
-      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       {!cv && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">

@@ -57,7 +57,7 @@ export default function Pricing({ profile }: { profile: Profile }) {
 
       {trialActive && (
         <p className="mt-3 text-sm rounded-xl p-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>
-          Your free month is active — {trialDays} day(s) left (ends {trialEnds!.toLocaleDateString()}). After that you
+          Your free month is active — {trialDays} day(s) left (ends on {trialEnds!.toLocaleDateString()}). After that you
           move to the free plan unless you choose a paid plan.
         </p>
       )}

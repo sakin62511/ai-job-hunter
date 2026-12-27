@@ -87,11 +87,19 @@ Deno.serve(async (req) => {
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
     const parsed = JSON.parse(text) as { bullets?: string[]; cover_letter?: string; flagged_claims?: string[] };
 
-    // Guardrail: drop any bullet the CV cannot prove (>=50% word overlap).
+    // Guardrail: drop any bullet the CV cannot prove. The bar is high on
+    // purpose — a model bullet that merely shares words with the CV can
+    // still invent an employer, a number or an achievement (28 Dec user
+    // test: "led development of new payment products"). Two checks:
+    // (1) >=65% word overlap with the CV, and (2) every number in the
+    // bullet must appear in the CV — a new number is an invented fact.
     const kept: string[] = [];
     const dropped: string[] = [];
     for (const b of parsed.bullets ?? []) {
-      if (wordOverlap(b, cvText) >= 0.5) kept.push(b);
+      const overlap = wordOverlap(b, cvText);
+      const numbers = b.match(/\b\d[\d,]*(\.\d+)?\b/g) ?? [];
+      const unprovenNumber = numbers.some((n) => !cvText.includes(n) && !cvText.includes(n.replace(/,/g, '')));
+      if (overlap >= 0.65 && !unprovenNumber) kept.push(b);
       else dropped.push(`AI draft dropped (not provable from your CV): "${b.slice(0, 120)}"`);
     }
 

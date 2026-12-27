@@ -8,7 +8,7 @@
 // Bands: >=70 Strong · 50–69 Worth a look · <50 "probably skip".
 
 import { htmlToText, tokenize, wordSet } from './text';
-import { SKILLS, roleFamily } from './skills';
+import { SKILLS, containsSkill, roleFamily } from './skills';
 import type { Job } from './types';
 
 export interface ScoreResult {
@@ -20,20 +20,34 @@ export interface ScoreResult {
   family: string;
 }
 
+// All skill matching goes through containsSkill (the one rule in
+// skills.ts) — the local regex used to duplicate it, so "go" the verb and
+// "rest" the English word counted as skills in the scorer while the
+// tailor disagreed. One helper, one answer, everywhere.
 function skillsIn(text: string): string[] {
-  const lower = ` ${htmlToText(text).toLowerCase()} `;
-  const found: string[] = [];
-  for (const skill of SKILLS) {
-    // Word-boundary-ish match so "go" doesn't match "going".
-    const re = new RegExp(`(^|[^a-z0-9+#])${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9+#]|$)`, 'i');
-    if (re.test(lower)) found.push(skill);
-  }
-  return found;
+  return SKILLS.filter((s) => containsSkill(text, s));
 }
 
 export function scoreJob(cvText: string, job: Job, targetRoles: string[]): ScoreResult {
   const jd = htmlToText(job.description || '');
   const jdSkills = skillsIn(jd);
+
+  // Honesty guard (DeepSeek P0-2, 28 Dec user test): with no CV there is
+  // nothing to match against, so there is no score — the old code fell
+  // through to the neutral priors and returned a flat 13/100 for every
+  // job, which looked like a real (if bad) personal score. Never score
+  // against nothing.
+  if (!cvText || cvText.trim().length === 0) {
+    return {
+      score: 0,
+      band: 'skip',
+      matched: [],
+      missing: jdSkills,
+      reasons: ['No CV added yet — add your CV in the CV Builder tab to get real scores.'],
+      family: roleFamily(job.title, jd),
+    };
+  }
+
   const cvSkills = skillsIn(cvText);
   const cvSkillSet = new Set(cvSkills);
 

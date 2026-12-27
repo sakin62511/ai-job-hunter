@@ -248,11 +248,16 @@ export default function App() {
             userId={userId}
             profile={profile}
             onDone={() => {
-              setProfile((p) => (p ? { ...p, onboarding_done: true } : p));
+              // Re-bootstrap from the DB (P1-7, 28 Dec user test): the old
+              // code only flipped onboarding_done in local state, so the
+              // profile still had empty target_roles and `cv` stayed null
+              // — the dashboard then showed "No CV yet" and "no target
+              // roles yet" even though onboarding had saved both.
+              void bootstrap();
               setTab('dashboard');
             }}
             onOpenBuilder={() => {
-              setProfile((p) => (p ? { ...p, onboarding_done: true } : p));
+              void bootstrap();
               setTab('cv');
             }}
           />
@@ -271,7 +276,15 @@ export default function App() {
             {tab === 'tracker' && <Tracker userId={userId} profile={profile} cv={cv} refreshKey={trackerKey} />}
             {tab === 'cv' && <CVBuilder userId={userId} profile={profile} cv={cv} onSaved={setCv} />}
             {tab === 'pricing' && <Pricing profile={profile} />}
-            {tab === 'settings' && <Settings userId={userId} profile={profile} onSignOut={handleSignOut} />}
+            {tab === 'settings' && (
+              <Settings
+                userId={userId}
+                profile={profile}
+                cv={cv}
+                onProfileChange={(p) => setProfile(p)}
+                onSignOut={handleSignOut}
+              />
+            )}
             {tab === 'admin' && profile.is_admin && <AdminPanel profile={profile} />}
           </>
         )}

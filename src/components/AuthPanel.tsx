@@ -26,6 +26,53 @@ function makeRecoveryCode(): string {
   return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
 }
 
+// Editorial split shell: dark ink brand panel beside the form. The
+// sign-in screen is the first thing every new user sees — it has to sell
+// trust, not just hold inputs. Mobile stacks with a compact brand header.
+//
+// MODULE LEVEL on purpose (P1-6, 28 Dec user test): this used to be
+// defined INSIDE AuthPanel, so every keystroke created a NEW component
+// type and React unmounted + remounted the whole form — the input lost
+// focus after the first character and typing truncated to one char.
+// A component defined inside another component is a new type on every
+// render; never do it for anything that holds an input.
+function AuthShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="auth-split">
+      <div className="auth-brand">
+        <div>
+          <p className="eyebrow">AI Job Hunter</p>
+          <h1 className="display-hero mt-5">
+            The job that fits.
+            <br />
+            <em style={{ color: '#2dd4bf' }}>With proof.</em>
+          </h1>
+          <p className="mt-4 text-[15px] leading-relaxed" style={{ color: '#d8d5cc' }}>
+            Real remote jobs, scored against your CV every day.
+          </p>
+        </div>
+        <div className="auth-brand-proof">
+          <p>
+            ✓ <b>Scores with reasons</b> — never a bare percentage.
+          </p>
+          <p>
+            ✓ <b>Resumes from your real experience</b> — nothing invented.
+          </p>
+          <p>
+            ✓ <b>Review before anything is sent.</b> Career-page applying only.
+          </p>
+        </div>
+        <p className="text-xs" style={{ color: '#8f8c82' }}>
+          First month free · No card required · Jobs via Remotive
+        </p>
+      </div>
+      <div className="flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-md">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => void; authError?: string | null }) {
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
@@ -196,46 +243,6 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
     }
   }
 
-  // Editorial split shell: dark ink brand panel beside the form. The
-  // sign-in screen is the first thing every new user sees — it has to sell
-  // trust, not just hold inputs. Mobile stacks with a compact brand header.
-  function AuthShell({ children }: { children: React.ReactNode }) {
-    return (
-      <div className="auth-split">
-        <div className="auth-brand">
-          <div>
-            <p className="eyebrow">AI Job Hunter</p>
-            <h1 className="display-hero mt-5">
-              The job that fits.
-              <br />
-              <em style={{ color: '#2dd4bf' }}>With proof.</em>
-            </h1>
-            <p className="mt-4 text-[15px] leading-relaxed" style={{ color: '#d8d5cc' }}>
-              Real remote jobs, scored against your CV every day.
-            </p>
-          </div>
-          <div className="auth-brand-proof">
-            <p>
-              ✓ <b>Scores with reasons</b> — never a bare percentage.
-            </p>
-            <p>
-              ✓ <b>Resumes from your real experience</b> — nothing invented.
-            </p>
-            <p>
-              ✓ <b>Review before anything is sent.</b> Career-page applying only.
-            </p>
-          </div>
-          <p className="text-xs" style={{ color: '#8f8c82' }}>
-            First month free · No card required · Jobs via Remotive
-          </p>
-        </div>
-        <div className="flex items-center justify-center p-4 sm:p-8">
-          <div className="w-full max-w-md">{children}</div>
-        </div>
-      </div>
-    );
-  }
-
   // Recovery-code gate: shown once after sign-up. No way past it without
   // ticking "I saved this code" — there is no email reset.
   if (pendingCode) {
@@ -302,18 +309,34 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
       )}
       <input className="input mb-3" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
       {mode !== 'forgot' && (
-        <input className="input mb-3" type="password" placeholder="Password (min 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+        <>
+          <input className="input mb-3" type="password" placeholder="Password (min 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+          {/* Live count (P1-6): the 28 Dec test saw "Create account"
+              enable at 7 chars — the button logic was correct (< 8
+              disabled), but nothing showed the count, so the state was
+              unverifiable. The count makes the rule visible. */}
+          {mode === 'signup' && password.length > 0 && (
+            <p className="text-dim text-xs -mt-2 mb-3">
+              {password.length}/8 characters minimum{password.length >= 8 ? ' ✓' : ''}
+            </p>
+          )}
+        </>
       )}
       {mode === 'forgot' && (
         <>
           <input className="input mb-3 font-mono" placeholder="Recovery code (XXXX-XXXX-XXXX)" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())} />
           <input className="input mb-3" type="password" placeholder="New password (min 8 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+          {newPassword.length > 0 && (
+            <p className="text-dim text-xs -mt-2 mb-3">
+              {newPassword.length}/8 characters minimum{newPassword.length >= 8 ? ' ✓' : ''}
+            </p>
+          )}
           <p className="text-dim text-xs mb-3">The recovery code was shown once when you signed up. There is no email reset.</p>
         </>
       )}
 
-      {error && <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>{error}</p>}
-      {notice && <p className="text-sm mb-3 rounded-xl p-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {error && <p className="text-sm mb-3 break-words" style={{ color: 'var(--red)' }}>{error}</p>}
+      {notice && <p className="text-sm mb-3 rounded-xl p-3 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       <button
         className="btn-primary w-full"

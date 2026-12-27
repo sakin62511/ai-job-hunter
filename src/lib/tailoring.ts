@@ -11,11 +11,26 @@ import type { AtsResult, Job, MasterCv, TailoredPacket } from './types';
 import { scoreJob } from './scoring';
 
 function jdKeywords(description: string): string[] {
-  const lower = ` ${htmlToText(description).toLowerCase()} `;
-  return SKILLS.filter((s) => {
-    const re = new RegExp(`(^|[^a-z0-9+#])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9+#]|$)`, 'i');
-    return re.test(lower);
-  });
+  return SKILLS.filter((s) => containsSkill(description, s));
+}
+
+/**
+ * Evidence map (DeepSeek P0-1): for every JD skill the CV evidences, the
+ * first verbatim CV line that proves it. Every generated sentence in the
+ * packet must trace back to one of these lines — a claim with no source
+ * line is not a claim, it is an invention, and it belongs in
+ * flagged_claims instead. Recomputed from the CV + job on demand, so it
+ * is correct for packets created before this shipped too.
+ */
+export function evidenceFor(cv: MasterCv, job: Job): { skill: string; source: string }[] {
+  const jdKeys = jdKeywords(job.description || '');
+  const lines = splitBullets(cv.raw_text);
+  return jdKeys
+    .filter((k) => containsSkill(cv.raw_text, k))
+    .map((k) => {
+      const src = lines.find((l) => containsSkill(l, k)) ?? 'Your CV';
+      return { skill: k, source: src.length > 160 ? `${src.slice(0, 160)}…` : src };
+    });
 }
 
 function bulletRelevance(bullet: string, jdWords: Set<string>): number {
@@ -102,12 +117,20 @@ export function tailorPacket(cv: MasterCv, job: Job, targetRoles: string[]): Tai
   const resume_text = resumeLines.join('\n');
 
   // 4) Cover letter from templates using only CV facts (never invented).
+  // The match sentence names skills ONLY as "appears in my CV" — never as
+  // an experience claim ("led development of…") — and every named skill
+  // has its verbatim CV line in `evidence` (shown in the Tracker), so a
+  // reader can check each claim against its source.
   const name = (cv.sections.find((s) => s.kind === 'summary')?.body.match(/^[A-Z][a-z]+ [A-Z][a-z]+/)?.[0]) || 'Applicant';
-  const topMatched = score.matched.slice(0, 3).join(', ') || 'the core requirements';
+  const topMatched = score.matched.slice(0, 3);
+  const matchSentence =
+    topMatched.length > 0
+      ? `Your posting asks for ${topMatched.join(', ')} — each of these appears in my CV, and the evidence for every claim in this packet is listed alongside it.`
+      : `Your posting's requirements are listed with this packet, with any gaps flagged separately rather than claimed.`;
   const cover_letter = [
     `Dear ${job.company} hiring team,`,
     '',
-    `I am applying for the ${job.title} role. My experience matches what you asked for — ${topMatched} — and I would like to bring that to ${job.company}.`,
+    `I am applying for the ${job.title} role. ${matchSentence}`,
     '',
     `Most relevant from my background:`,
     ...usedBullets.slice(0, 3).map((b) => `• ${b}`),
@@ -121,7 +144,7 @@ export function tailorPacket(cv: MasterCv, job: Job, targetRoles: string[]): Tai
     `${name}`,
   ].join('\n');
 
-  return { resume_text, cover_letter, flagged_claims, used_bullets: usedBullets, ats: atsCheck(resume_text, job) };
+  return { resume_text, cover_letter, flagged_claims, used_bullets: usedBullets, evidence: evidenceFor(cv, job), ats: atsCheck(resume_text, job) };
 }
 
 /** Interview prep drawn from the JD + the user's real experience only. */
@@ -129,9 +152,26 @@ export function buildInterviewPrep(cv: MasterCv, job: Job): import('./types').In
   const jdText = htmlToText(job.description || '');
   const jdKeys = jdKeywords(job.description || '');
   const bullets = splitBullets(cv.raw_text);
+  // NEVER ask about a JD skill the CV does not evidence (28 Dec user
+  // test: the prep asked "How have you used go in real work?" — the JD
+  // only contained the verb "go" and the CV had no Go at all). The skill
+  // question comes from skills the CV actually evidences; with none, it
+  // stays general instead of inventing a strength. A role noun
+  // ("video editor") reads as "your experience as a …", not "used …".
+  const evidenced = jdKeys.filter((k) => containsSkill(cv.raw_text, k));
+  const qSkill = evidenced[0] ?? null;
+  const skillQuestion = qSkill
+    ? /editor|developer|designer|manager|engineer|analyst/i.test(qSkill)
+      ? `Tell us about your experience as a ${qSkill} — what did you actually do?`
+      : `How have you used ${qSkill} in real work?`
+    : `How have you used your core skills in real work?`;
   const questions = [
     { q: `Tell us about yourself — and why ${job.title} at ${job.company}?`, why: 'Opener in almost every interview.', star_hint: 'Use 2–3 CV facts, end on why this role.' },
-    { q: `How have you used ${jdKeys[0] || 'your core skills'} in real work?`, why: 'Directly from the posting.', star_hint: 'Pick one CV bullet and tell it as a STAR story.' },
+    {
+      q: skillQuestion,
+      why: qSkill ? 'Directly from the posting — and evidenced in your CV.' : 'Your CV does not evidence one standout skill from this posting, so this stays general.',
+      star_hint: 'Pick one CV bullet and tell it as a STAR story.',
+    },
     { q: `What is the hardest problem you solved in your last role?`, why: 'Tests depth, not buzzwords.', star_hint: 'Situation → Task → Action → Result, with numbers from your CV.' },
     { q: `What would you do in your first 30 days here?`, why: 'Shows you read the posting.', star_hint: 'Tie each step to a requirement in the JD.' },
     { q: `What is a weakness or a gap in your experience for this role?`, why: 'They will probe the gaps — own them first.', star_hint: 'Name the gap honestly, then what you are doing about it.' },

@@ -169,7 +169,7 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
       <div>
         <p className="eyebrow mb-1.5">Your master CV</p>
         <h2 className="font-display text-[28px] mb-4">CV Builder</h2>
-        {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+        {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
         {showPaste && (
           <div className="glass rounded-2xl p-4 mb-4">
@@ -242,7 +242,11 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
 
       <div>
         <h3 className="font-bold mb-3">Live preview — {template}</h3>
-        <div className="glass rounded-2xl p-6 bg-white text-slate-900 min-h-[480px]">
+        {/* Live preview — plain white card, NOT .glass: .glass paints
+            var(--surface), which is dark in dark mode, so the dark text
+            and dark-teal rules were unreadable there (28 Dec user test).
+            Inline white wins in both themes. */}
+        <div className="rounded-2xl p-6 min-h-[480px]" style={{ background: '#ffffff', color: '#0f172a', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgb(0 0 0 / 0.08)' }}>
           <h4 className="text-xl font-bold">{profile.full_name ?? 'Your Name'}</h4>
           <p className="text-slate-500 text-sm">{profile.target_roles[0] ?? 'Target role'}</p>
           <hr className="my-4 border-[#0f766e]" />

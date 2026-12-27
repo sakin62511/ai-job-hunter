@@ -7,21 +7,27 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { GmailSyncState, Profile } from '../lib/types';
+import type { GmailSyncState, MasterCv, Profile } from '../lib/types';
 import { getGmailSyncState, setGmailSyncEnabled, runGmailSync, signInWithGoogle } from '../lib/gmail';
+import { rescoreAll } from '../lib/data';
 import { downloadFile, toCsv, toJson } from '../lib/csv';
 
 interface Props {
   userId: string;
   profile: Profile;
+  cv: MasterCv | null;
+  onProfileChange: (p: Profile) => void;
   onSignOut: () => void;
 }
 
-export default function Settings({ userId, profile, onSignOut }: Props) {
+export default function Settings({ userId, profile, cv, onProfileChange, onSignOut }: Props) {
   const [sync, setSync] = useState<GmailSyncState | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [roles, setRoles] = useState(profile.target_roles.join(', '));
+  const [locations, setLocations] = useState(profile.target_locations.join(', '));
+  const [savingRoles, setSavingRoles] = useState(false);
 
   useEffect(() => {
     getGmailSyncState(userId)
@@ -54,6 +60,38 @@ export default function Settings({ userId, profile, onSignOut }: Props) {
     }
   }
 
+  async function saveRoles() {
+    setSavingRoles(true);
+    setNotice(null);
+    try {
+      const roleList = roles.split(',').map((r) => r.trim()).filter(Boolean);
+      const locList = locations.split(',').map((r) => r.trim()).filter(Boolean);
+      const { error } = await supabase
+        .from('profiles')
+        .update({ target_roles: roleList, target_locations: locList })
+        .eq('id', userId);
+      if (error) throw new Error(error.message);
+      // Scores depend on target roles — re-score against the current CV
+      // so the dashboard reflects the new roles immediately. A re-score
+      // failure must not masquerade as a failed save.
+      let rescoreNote = '';
+      if (cv) {
+        try {
+          const n = await rescoreAll(userId, cv, roleList);
+          rescoreNote = ` Re-scored ${n} stored matches against the new roles.`;
+        } catch {
+          rescoreNote = ' Re-score failed — matches may be stale until the next refresh.';
+        }
+      }
+      onProfileChange({ ...profile, target_roles: roleList, target_locations: locList });
+      setNotice(`Target roles saved.${rescoreNote}`);
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setSavingRoles(false);
+    }
+  }
+
   async function exportData(kind: 'json' | 'csv') {
     setExporting(true);
     try {
@@ -83,7 +121,32 @@ export default function Settings({ userId, profile, onSignOut }: Props) {
     <div className="max-w-2xl">
       <p className="eyebrow mb-1.5">Account</p>
       <h2 className="font-display text-[28px] mb-4">Settings</h2>
-      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+
+      <section className="glass rounded-2xl p-5 mb-4">
+        <h3 className="font-bold">Target roles &amp; locations</h3>
+        <p className="text-dim text-sm mt-1">
+          What you are hunting for. Scores use these words, and the dashboard header shows them — change them here
+          any time (this field did not exist before the 28 Dec fix, so roles could only be set once, in onboarding).
+        </p>
+        <label className="text-sm font-semibold block mt-3">Target roles (comma-separated)</label>
+        <input
+          className="input mt-2"
+          placeholder="e.g. Video Editor, Short-form Video Editor"
+          value={roles}
+          onChange={(e) => setRoles(e.target.value)}
+        />
+        <label className="text-sm font-semibold block mt-3">Target locations (comma-separated)</label>
+        <input
+          className="input mt-2"
+          placeholder="e.g. Remote, USA, UK"
+          value={locations}
+          onChange={(e) => setLocations(e.target.value)}
+        />
+        <button className="btn-primary text-sm mt-3" disabled={savingRoles} onClick={saveRoles}>
+          {savingRoles ? 'Saving…' : 'Save roles (re-scores matches)'}
+        </button>
+      </section>
 
       <section className="glass rounded-2xl p-5 mb-4">
         <h3 className="font-bold">Account</h3>

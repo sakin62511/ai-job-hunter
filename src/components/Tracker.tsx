@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Application, ApplicationStage, MasterCv, Profile } from '../lib/types';
-import { tailorPacket } from '../lib/tailoring';
+import { tailorPacket, evidenceFor } from '../lib/tailoring';
 
 const STAGES: { id: ApplicationStage; label: string }[] = [
   { id: 'review', label: 'Review' },
@@ -33,6 +33,48 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [showDismissed, setShowDismissed] = useState(false);
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
+  const [flagText, setFlagText] = useState('');
+  const [showFlagForm, setShowFlagForm] = useState(false);
+
+  // Reset the flag form whenever a different packet is opened.
+  useEffect(() => {
+    setFlagText('');
+    setShowFlagForm(false);
+  }, [selected?.id]);
+
+  /** "Flag invented claim" (DeepSeek P0-1): the user marks a line that is
+   *  NOT in their CV. Stored on the application row's notes (an existing
+   *  column — no schema change) with a [USER-FLAGGED] marker, so the flag
+   *  survives reloads and shows as a banner until cleared. */
+  async function saveUserFlag() {
+    if (!selected || !flagText.trim()) return;
+    const entry = `[USER-FLAGGED] ${flagText.trim()} (flagged ${new Date().toLocaleDateString()})`;
+    const nextNotes = selected.notes ? `${selected.notes}\n${entry}` : entry;
+    const { error } = await supabase.from('applications').update({ notes: nextNotes }).eq('id', selected.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setSelected({ ...selected, notes: nextNotes });
+    setFlagText('');
+    setShowFlagForm(false);
+    setNotice('Flag saved on this packet — it stays marked "not in your CV" until you clear it.');
+  }
+
+  async function clearUserFlag() {
+    if (!selected) return;
+    const nextNotes = selected.notes
+      .split('\n')
+      .filter((l) => !l.startsWith('[USER-FLAGGED]'))
+      .join('\n');
+    const { error } = await supabase.from('applications').update({ notes: nextNotes }).eq('id', selected.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setSelected({ ...selected, notes: nextNotes });
+    setNotice('Flag cleared.');
+  }
 
   async function load() {
     setLoading(true);
@@ -125,7 +167,7 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
           </button>
         ))}
       </div>
-      {notice && <p className="text-sm rounded-xl p-3 mb-4" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       {dueFollowUps.length > 0 && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">
@@ -245,15 +287,74 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
             <h4 className="font-semibold mt-5 mb-2">Cover letter</h4>
             <pre className="whitespace-pre-wrap text-xs rounded-xl p-3 max-h-48 overflow-y-auto" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>{selected.cover_letter}</pre>
 
+            {/* Evidence — every claim traced to its CV source (P0-1). The
+                used bullets above are verbatim CV lines; this list shows
+                the source line for each matched skill, recomputed from the
+                current CV + job so it is correct for older packets too. */}
+            {cv && selected.job && (
+              <>
+                <h4 className="font-semibold mt-5 mb-2">Evidence — every claim traced to your CV</h4>
+                {(() => {
+                  const ev = evidenceFor(cv, selected.job!);
+                  return ev.length > 0 ? (
+                    <ul className="text-xs space-y-1">
+                      {ev.map((e) => (
+                        <li key={e.skill}>
+                          ✓ <b>{e.skill}</b> — “{e.source}”
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-dim text-xs">
+                      No matched skills to trace for this job. The tailored resume above is your CV bullets,
+                      reordered — nothing else was added.
+                    </p>
+                  );
+                })()}
+                <p className="text-dim text-xs mt-2">
+                  A claim with no evidence line here is not in your CV — flag it below instead of sending it.
+                </p>
+              </>
+            )}
+
             {selected.flagged_claims.length > 0 && (
               <>
-                <h4 className="font-semibold mt-5 mb-2" style={{ color: 'var(--amber)' }}>Flagged — do not claim these</h4>
+                <h4 className="font-semibold mt-5 mb-2" style={{ color: 'var(--amber)' }}>Flagged — NOT in your CV, do not claim these</h4>
                 <ul className="text-xs space-y-1">
                   {selected.flagged_claims.map((f, i) => (
                     <li key={i}>• {f}</li>
                   ))}
                 </ul>
               </>
+            )}
+
+            {selected.notes?.includes('[USER-FLAGGED]') && (
+              <div
+                className="rounded-xl p-3 mt-5 text-sm break-words"
+                style={{ background: 'var(--amber-bg)', border: '1px solid color-mix(in srgb, var(--amber) 45%, transparent)' }}
+              >
+                ⚠ You flagged a claim in this packet as not in your CV. Fix or remove it from the resume above
+                before applying.
+                <button className="btn-ghost text-xs ml-2" onClick={clearUserFlag}>
+                  Clear flag
+                </button>
+              </div>
+            )}
+            <button className="btn-ghost text-sm mt-4" onClick={() => setShowFlagForm((v) => !v)}>
+              {showFlagForm ? 'Cancel flagging' : 'Flag something invented in this packet'}
+            </button>
+            {showFlagForm && (
+              <div className="mt-2">
+                <textarea
+                  className="input h-20"
+                  placeholder="Which line is not in your CV, and why? e.g. 'The cover letter says I led payment products — my CV never says that.'"
+                  value={flagText}
+                  onChange={(e) => setFlagText(e.target.value)}
+                />
+                <button className="btn-primary text-sm mt-2" disabled={!flagText.trim()} onClick={saveUserFlag}>
+                  Save flag
+                </button>
+              </div>
             )}
 
             <p className="text-xs mt-4 text-dim">
