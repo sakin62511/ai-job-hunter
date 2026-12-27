@@ -59,8 +59,7 @@ export default function VoiceButton({ lang, onLangChange, onIntent, onReadTop }:
     <>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full shadow-xl flex items-center justify-center text-2xl"
-        style={{ background: 'linear-gradient(135deg,#0a66c2,#38bdf8)' }}
+        className="voice-fab fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full shadow-xl flex items-center justify-center text-2xl"
         aria-label="Voice commands"
         title="Voice commands"
       >

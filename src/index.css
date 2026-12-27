@@ -588,6 +588,46 @@ body:not(.light) .glass-sheet .text-dim {
 .card-featured .eyebrow {
   color: #ff7a4d;
 }
+/* Dark mode: the ink card would vanish into the ink canvas — lift it to a
+   raised surface with a hairline border so it still reads as a card. */
+body:not(.light) .card-featured {
+  background: #201d1a;
+  border-color: #3a352e;
+}
+
+/* Voice FAB: solid ink in light mode, teal in dark — the same rule as
+   .btn-primary. The old LinkedIn-blue → sky gradient was the last piece
+   of the retired v9 blue identity, and it sat on every screen. */
+.voice-fab {
+  background: var(--ink);
+  color: var(--on-ink);
+  border: 1px solid var(--ink);
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+.voice-fab:hover {
+  filter: brightness(1.15);
+}
+body:not(.light) .voice-fab {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+body:not(.light) .voice-fab:hover {
+  background: var(--accent-hover);
+}
+
+/* Mobile tab row: one scrollable row instead of wrapping to two lines —
+   the LinkedIn-mobile pattern. Scrollbar hidden; tabs never wrap. */
+.nav-tab {
+  white-space: nowrap;
+}
+.nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}
 
 /* Otta rule: green means it matches you, grey means it doesn't. */
 .chip-matched {
