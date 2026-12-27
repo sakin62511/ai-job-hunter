@@ -9,7 +9,7 @@
 // Exits non-zero on any failed assertion.
 
 import { scoreJob, postingAge, sponsorshipSignal } from '../src/lib/scoring';
-import { tailorPacket, atsCheck, buildInterviewPrep, evidenceFor } from '../src/lib/tailoring';
+import { tailorPacket, atsCheck, buildInterviewPrep, evidenceFor, packetEvidence } from '../src/lib/tailoring';
 import { salaryInfo, parseSalary, formatSalary } from '../src/lib/salary';
 import { countNonLatin, cvMeaningfulLength } from '../src/lib/text';
 import { checkPdf } from '../src/lib/pdf';
@@ -314,6 +314,39 @@ check('read top', parseVoiceCommand('read the top matches').type === 'read-top')
 check('gmail check (Bangla)', parseVoiceCommand('Gmail check করো').type === 'gmail-check');
 check('referral (Bangla)', parseVoiceCommand('Referral খুঁজো').type === 'referral');
 check('unknown stays unknown', parseVoiceCommand('what is the weather').type === 'unknown');
+
+console.log('— Gap 1+2 follow-up (28 Dec re-test) —');
+// The re-test's Freelance Writer job: a video-editor CV shares no lexicon
+// skill with it, so matched is legitimately empty — the card must still
+// SHOW the matched line (honest "none yet"), and the stored reasons must
+// say so explicitly instead of silently omitting it.
+const WRITER_JOB: Job = {
+  ...JOB,
+  id: 'job-writer',
+  title: 'Freelance Writer',
+  company: 'WordCo',
+  description:
+    'We need a freelance writer for long-form articles and blog posts. Excellent written communication and copywriting required; SEO basics a plus. Remote, part-time.',
+  tags: ['writing'],
+  salary_raw: null,
+  salary_min: null,
+  salary_max: null,
+  salary_currency: null,
+};
+const writerScore = scoreJob(TEST_CV.raw_text, WRITER_JOB, ['Video Editor']);
+check('Gap 1: writer job has no matched skills for a video CV', writerScore.matched.length === 0, writerScore.matched.join(', '));
+check('Gap 1: empty matched is stated in the stored reasons', writerScore.reasons.some((r) => /No matched skills yet/.test(r)), writerScore.reasons.join(' | '));
+check('Gap 1: writer job still flags communication as missing', writerScore.missing.includes('communication'), writerScore.missing.join(', '));
+const writerPacket = tailorPacket(TEST_CV, WRITER_JOB, ['Video Editor']);
+check('Gap 2: writer packet flags communication, never claims it', writerPacket.flagged_claims.some((f) => /"communication"/i.test(f)));
+const writerEv = packetEvidence(TEST_CV, WRITER_JOB, writerPacket.used_bullets);
+check('Gap 2: evidence covers the packet even with zero matched skills', writerEv.skills.length === 0 && writerEv.bullets.length === writerPacket.used_bullets.length && writerEv.bullets.length > 0, `skills=${writerEv.skills.length} bullets=${writerEv.bullets.length}`);
+check('Gap 2: every bullet trace is a verbatim CV line', writerEv.bullets.every((b) => TEST_CV.raw_text.includes(b.source.replace('…', ''))), JSON.stringify(writerEv.bullets));
+const vidPacket = tailorPacket(TEST_CV, VIDEO_JOB, ['Video Editor']);
+const vidEv = packetEvidence(TEST_CV, VIDEO_JOB, vidPacket.used_bullets);
+check('Gap 2: video job evidence has both skills and bullets', vidEv.skills.length > 0 && vidEv.bullets.length > 0, `skills=${vidEv.skills.length} bullets=${vidEv.bullets.length}`);
+const emptyEv = packetEvidence(TEST_CV, DEV_JOB, []);
+check('Gap 2: genuinely empty evidence stays empty (honest, not padded)', emptyEv.skills.length === 0 && emptyEv.bullets.length === 0);
 
 console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED' : `\n${failures} SMOKE TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

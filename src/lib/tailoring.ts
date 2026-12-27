@@ -33,6 +33,36 @@ export function evidenceFor(cv: MasterCv, job: Job): { skill: string; source: st
     });
 }
 
+/**
+ * Full packet evidence (Gap 2, 28 Dec re-test): evidenceFor only traces
+ * JD *skills* the CV evidences, so for a job that shares no skill with
+ * the CV it returned [] — even though the packet DOES make claims: the
+ * tailored resume's used bullets, which are verbatim CV lines. The
+ * Tracker then read "No matched skills to trace", which looked like the
+ * packet had no evidence at all. Every claim the packet makes traces
+ * here: matched skills to their CV line, and every used bullet to the
+ * verbatim CV line it came from. Both lists may be empty only when the
+ * packet genuinely makes no evidenced claim — and then the caller says
+ * so honestly instead of showing an empty section.
+ */
+export interface PacketEvidence {
+  skills: { skill: string; source: string }[];
+  bullets: { claim: string; source: string }[];
+}
+
+export function packetEvidence(cv: MasterCv, job: Job, usedBullets: string[]): PacketEvidence {
+  const skills = evidenceFor(cv, job);
+  const lines = splitBullets(cv.raw_text);
+  const bullets = usedBullets.map((b) => {
+    const src =
+      lines.find((l) => l.trim() === b.trim()) ??
+      lines.find((l) => (l.length > 0 && b.includes(l)) || (b.length > 0 && l.includes(b))) ??
+      b;
+    return { claim: b, source: src.length > 160 ? `${src.slice(0, 160)}…` : src };
+  });
+  return { skills, bullets };
+}
+
 function bulletRelevance(bullet: string, jdWords: Set<string>): number {
   const words = wordSet(bullet);
   let hits = 0;

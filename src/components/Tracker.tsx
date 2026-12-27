@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Application, ApplicationStage, MasterCv, Profile } from '../lib/types';
-import { tailorPacket, evidenceFor } from '../lib/tailoring';
+import { tailorPacket, packetEvidence } from '../lib/tailoring';
 
 const STAGES: { id: ApplicationStage; label: string }[] = [
   { id: 'review', label: 'Review' },
@@ -288,27 +288,56 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
             <pre className="whitespace-pre-wrap text-xs rounded-xl p-3 max-h-48 overflow-y-auto" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>{selected.cover_letter}</pre>
 
             {/* Evidence — every claim traced to its CV source (P0-1). The
-                used bullets above are verbatim CV lines; this list shows
-                the source line for each matched skill, recomputed from the
-                current CV + job so it is correct for older packets too. */}
+                packet makes two kinds of claims: matched skills, and the
+                used bullets in the tailored resume above (verbatim CV
+                lines). Both trace here — recomputed from the current CV +
+                job via the same deterministic packet the Dashboard built,
+                so it is correct for older packets too. Gap 2 (28 Dec
+                re-test): the old list traced skills only, so a job that
+                shared no skill with the CV showed an empty section even
+                though the packet's bullets are all real CV lines. */}
             {cv && selected.job && (
               <>
                 <h4 className="font-semibold mt-5 mb-2">Evidence — every claim traced to your CV</h4>
                 {(() => {
-                  const ev = evidenceFor(cv, selected.job!);
-                  return ev.length > 0 ? (
-                    <ul className="text-xs space-y-1">
-                      {ev.map((e) => (
-                        <li key={e.skill}>
-                          ✓ <b>{e.skill}</b> — “{e.source}”
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-dim text-xs">
-                      No matched skills to trace for this job. The tailored resume above is your CV bullets,
-                      reordered — nothing else was added.
-                    </p>
+                  const pkt = tailorPacket(cv, selected.job!, profile.target_roles);
+                  const ev = packetEvidence(cv, selected.job!, pkt.used_bullets);
+                  const total = ev.skills.length + ev.bullets.length;
+                  if (total === 0) {
+                    return (
+                      <p className="text-dim text-xs">
+                        This packet makes no evidenced claims — no skills from this posting appear in your CV
+                        and the tailored resume has no CV bullets to trace. Check the flagged gaps below
+                        before applying.
+                      </p>
+                    );
+                  }
+                  return (
+                    <>
+                      {ev.skills.length > 0 && (
+                        <ul className="text-xs space-y-1">
+                          {ev.skills.map((e) => (
+                            <li key={e.skill}>
+                              ✓ <b>{e.skill}</b> — “{e.source}”
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {ev.bullets.length > 0 && (
+                        <>
+                          <p className="text-dim text-xs mt-3 mb-1">
+                            Resume claims — each bullet below is a verbatim line from your CV:
+                          </p>
+                          <ul className="text-xs space-y-1">
+                            {ev.bullets.map((b, i) => (
+                              <li key={i}>
+                                ✓ “{b.claim}”
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </>
                   );
                 })()}
                 <p className="text-dim text-xs mt-2">

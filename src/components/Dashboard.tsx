@@ -308,14 +308,22 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
                 ))}
               </ul>
             </div>
-            {s.matched.length > 0 && (
-              <p className="text-xs mt-2.5 flex flex-wrap gap-1.5 items-center">
-                <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
-                {s.matched.map((m) => (
+            {/* Matched is ALWAYS shown (Gap 1, 28 Dec re-test): the old
+                code hid this line when matched was empty, so a card whose
+                CV shared no skill with the posting showed only "Missing: …"
+                and the user could never tell whether matching had run at
+                all. The honest empty state is the point — it proves the
+                scorer ran and found nothing, instead of looking broken. */}
+            <p className="text-xs mt-2.5 flex flex-wrap gap-1.5 items-center">
+              <span className="font-bold" style={{ color: '#4ade80' }}>Matched:</span>
+              {s.matched.length > 0 ? (
+                s.matched.map((m) => (
                   <span key={m} className="chip-matched">✓ {m}</span>
-                ))}
-              </p>
-            )}
+                ))
+              ) : (
+                <span className="text-dim">none yet — no skills from this posting appear in your CV</span>
+              )}
+            </p>
             {s.missing.length > 0 && (
               <p className="text-xs mt-2 flex flex-wrap gap-1.5 items-center">
                 <span className="font-bold text-dim">Missing:</span>

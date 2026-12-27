@@ -82,6 +82,11 @@ export function scoreJob(cvText: string, job: Job, targetRoles: string[]): Score
   const band: ScoreResult['band'] = score >= 70 ? 'strong' : score >= 50 ? 'moderate' : 'skip';
 
   const reasons: string[] = [];
+  // Gap 1 (28 Dec re-test): when nothing matches, the old code said
+  // nothing at all — the card showed only "Missing: …" and the user could
+  // never tell whether matching had even run. State the empty result
+  // explicitly so a stored row explains itself.
+  if (matched.length === 0) reasons.push('No matched skills yet — nothing in this posting appears in your CV, so this score comes from role relevance and keyword overlap.');
   if (matched.length > 0) reasons.push(`Matches your experience: ${matched.slice(0, 6).join(', ')}${matched.length > 6 ? ` +${matched.length - 6} more` : ''}.`);
   if (missing.length > 0) reasons.push(`Missing from your CV: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ` +${missing.length - 6} more` : ''}.`);
   if (roleRelevance >= 0.6) reasons.push('Role title closely matches your target roles.');
