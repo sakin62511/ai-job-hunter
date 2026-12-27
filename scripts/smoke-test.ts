@@ -1,7 +1,11 @@
 // Smoke test for the deterministic engines (no network, no Supabase).
 // Run: npm run build && node_modules/.bin/esbuild scripts/smoke-test.ts
 //   --bundle --platform=node --format=esm --outfile=/tmp/smoke-test.mjs
+//   --define:import.meta.env.VITE_SUPABASE_URL='"https://placeholder.supabase.co"'
+//   --define:import.meta.env.VITE_SUPABASE_ANON_KEY='"placeholder"'
 //   && node /tmp/smoke-test.mjs
+// (The defines are needed because src/lib/data.ts imports the Supabase
+// client, which reads import.meta.env at module load.)
 // Exits non-zero on any failed assertion.
 
 import { scoreJob, postingAge, sponsorshipSignal } from '../src/lib/scoring';
@@ -11,7 +15,9 @@ import { countNonLatin, cvMeaningfulLength } from '../src/lib/text';
 import { checkPdf } from '../src/lib/pdf';
 import { parseVoiceCommand } from '../src/lib/voice';
 import { parseCvText, extractSkills } from '../src/lib/cv-parse';
-import type { Job, MasterCv } from '../src/lib/types';
+import { containsSkill } from '../src/lib/skills';
+import { dedupeScores, mergeDismissed } from '../src/lib/data';
+import type { Job, JobScore, MasterCv } from '../src/lib/types';
 
 let failures = 0;
 function check(name: string, cond: boolean, detail?: string) {
@@ -159,8 +165,54 @@ const ysec = (id: string) => yearOnly.find((s) => s.id === id)?.body ?? '';
 check('year-range-only flat: both jobs in experience', ysec('experience').includes('ABC Ltd') && ysec('experience').includes('DEF Inc'));
 check('year-range-only flat: education stays empty', ysec('education').length === 0);
 
-// Bare "Experience:" headings (label + colon, nothing after) must still
-// route the lines that follow, not swallow the heading.
+// Short comma-mixed line (§2.1 follow-up): a degree mixed with a job title
+// and skills on ONE short line must not dump the whole line into Education.
+const commaMixed = parseCvText('Frontend Developer, BSc Computer Science 2021, React and JavaScript');
+const csec = (id: string) => commaMixed.find((s) => s.id === id)?.body ?? '';
+check('comma-mixed flat: education holds only the degree', csec('education').includes('BSc Computer Science') && !csec('education').includes('Frontend Developer'));
+check('comma-mixed flat: job title lands in summary/experience', /Frontend Developer/.test(csec('summary')) || /Frontend Developer/.test(csec('experience')));
+check('comma-mixed flat: skills from lexicon', csec('skills').toLowerCase().includes('react'));
+// Bare trailing year folds onto the degree item, not a phantom job.
+const bareYear = parseCvText('BSc in Computer Science, University of Dhaka, 2018-2022');
+const bsec = (id: string) => bareYear.find((s) => s.id === id)?.body ?? '';
+check('comma-mixed flat: bare year-range stays with the degree', bsec('education').includes('2018-2022') && bsec('experience').length === 0);
+
+console.log('— word-boundary skill evidence (round-2 fix) —');
+check('containsSkill: java NOT evidenced by JavaScript', !containsSkill('JavaScript developer', 'java'));
+check('containsSkill: go NOT evidenced by going/Google', !containsSkill('I am going to Google', 'go'));
+check('containsSkill: java evidenced by a real Java mention', containsSkill('Java and Spring Boot developer', 'java'));
+check('containsSkill: go evidenced by Go', containsSkill('Built services in Go', 'go'));
+check('containsSkill: c++ still matches', containsSkill('C++ and Rust', 'c++'));
+const jsOnlyCv: MasterCv = {
+  ...CV,
+  raw_text: 'Frontend developer with 3 years building web apps with JavaScript and React. I am going to Google conferences to learn.',
+  sections: parseCvText('Frontend developer with 3 years building web apps with JavaScript and React.'),
+};
+const javaJob: Job = { ...JOB, title: 'Java Developer', description: 'We need a Java developer with Go experience. Java and Go required.' };
+const jsPacket = tailorPacket(jsOnlyCv, javaJob, ['Frontend Developer']);
+const jsSkillsLine = jsPacket.resume_text.split('\n').find((l) => l.startsWith('SKILLS RELEVANT')) ?? '';
+check('tailor: SKILLS line never claims Java from JavaScript', !/(^|, )java(,|$)/i.test(jsSkillsLine), jsSkillsLine);
+check('tailor: SKILLS line never claims Go from "going"', !/(^|, )go(,|$)/i.test(jsSkillsLine), jsSkillsLine);
+check('tailor: Java + Go still flagged as missing', jsPacket.flagged_claims.some((f) => /"java"/i.test(f)) && jsPacket.flagged_claims.some((f) => /"go"/i.test(f)));
+const jsAts = atsCheck('JavaScript developer with React experience. Built web apps with JavaScript.', javaJob);
+check('ats: java NOT matched from JavaScript', !jsAts.matched_keywords.includes('java'), JSON.stringify(jsAts.matched_keywords));
+check('ats: java listed missing', jsAts.missing_keywords.includes('java'));
+
+console.log('— re-score dedupe + dismissed preservation (round-2 fix) —');
+const dupScores = [
+  { job_id: 'j1', cv_version: 1, score: 60, dismissed: false },
+  { job_id: 'j1', cv_version: 2, score: 72, dismissed: true },
+  { job_id: 'j2', cv_version: 1, score: 40, dismissed: false },
+] as JobScore[];
+const deduped = dedupeScores(dupScores);
+check('dedupeScores: one row per job', deduped.length === 2, `got ${deduped.length}`);
+check('dedupeScores: newest version wins', deduped.find((s) => s.job_id === 'j1')?.cv_version === 2 && deduped.find((s) => s.job_id === 'j1')?.score === 72);
+const merged = mergeDismissed(
+  [{ job_id: 'j1', dismissed: false }, { job_id: 'j2', dismissed: false }],
+  [{ job_id: 'j1', dismissed: true }]
+);
+check('mergeDismissed: dismissed choice survives re-score', merged.find((r) => r.job_id === 'j1')?.dismissed === true);
+check('mergeDismissed: non-dismissed stays non-dismissed', merged.find((r) => r.job_id === 'j2')?.dismissed === false);
 const colonHeadings = parseCvText('Arif Rahman\nExperience:\nFreelance Web Developer 2024–present — React.\nEducation:\nBSc Computer Science.');
 check('colon headings still route sections', colonHeadings.find((s) => s.id === 'experience')!.body.includes('Freelance Web Developer') && colonHeadings.find((s) => s.id === 'education')!.body.includes('BSc'));
 

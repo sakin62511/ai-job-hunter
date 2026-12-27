@@ -58,6 +58,20 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
     setSections((prev) => prev.map((s) => (s.id === id ? { ...s, body } : s)));
   }
 
+  /** Reorder sections (Move up / Move down). The order is part of the
+   * saved CV: assembleCvText, the live preview and the PDF all render
+   * sections in array order, so a reorder survives save + reload. */
+  function moveSection(id: string, dir: -1 | 1) {
+    setSections((prev) => {
+      const idx = prev.findIndex((s) => s.id === id);
+      const swap = idx + dir;
+      if (idx < 0 || swap < 0 || swap >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[swap]] = [next[swap], next[idx]];
+      return next;
+    });
+  }
+
   function fillFromPaste() {
     if (paste.trim().length < 50) {
       setNotice('Paste a bit more first — at least a few lines of experience.');
@@ -111,9 +125,16 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
         .single();
       if (error) throw new Error(error.message);
       const saved = data as MasterCv;
-      // Re-score — never blank scores on a CV save.
-      const count = await rescoreAll(userId, saved, profile.target_roles);
-      setNotice(`CV saved (version ${nextVersion}). Re-scored ${count} stored jobs against it.`);
+      // Re-score — never blank scores on a CV save. A re-score failure
+      // must not masquerade as a failed save: the CV is already stored.
+      let rescoreNote = '';
+      try {
+        const count = await rescoreAll(userId, saved, profile.target_roles);
+        rescoreNote = ` Re-scored ${count} stored jobs against it.`;
+      } catch (re) {
+        rescoreNote = ` Re-score failed (${(re as Error).message}) — matches may be stale until the next refresh.`;
+      }
+      setNotice(`CV saved (version ${nextVersion}).${rescoreNote}`);
       onSaved(saved);
     } catch (e) {
       setNotice((e as Error).message);
@@ -168,9 +189,33 @@ export default function CVBuilder({ userId, profile, cv, onSaved }: Props) {
           </button>
         )}
 
-        {sections.map((s) => (
+        {sections.map((s, i) => (
           <div key={s.id} className="glass rounded-2xl p-4 mb-3">
-            <label className="text-sm font-semibold">{s.title}</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-sm font-semibold">{s.title}</label>
+              <span className="flex gap-1">
+                <button
+                  type="button"
+                  className="btn-ghost !py-1 !px-2 text-xs"
+                  disabled={i === 0}
+                  onClick={() => moveSection(s.id, -1)}
+                  aria-label={`Move ${s.title} up`}
+                  title={`Move ${s.title} up`}
+                >
+                  ↑ Up
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost !py-1 !px-2 text-xs"
+                  disabled={i === sections.length - 1}
+                  onClick={() => moveSection(s.id, 1)}
+                  aria-label={`Move ${s.title} down`}
+                  title={`Move ${s.title} down`}
+                >
+                  ↓ Down
+                </button>
+              </span>
+            </div>
             <textarea className="input mt-2 h-28" value={s.body} onChange={(e) => updateSection(s.id, e.target.value)} placeholder={`Your ${s.title.toLowerCase()}…`} />
           </div>
         ))}

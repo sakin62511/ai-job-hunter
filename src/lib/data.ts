@@ -14,13 +14,50 @@ export async function loadScores(userId: string): Promise<JobScore[]> {
     .eq('user_id', userId)
     .order('score', { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as JobScore[];
+  // Defence against stale-version duplicates: a CV save writes a new
+  // cv_version, and older rows must never show the same job twice.
+  return dedupeScores((data ?? []) as unknown as JobScore[]);
+}
+
+/**
+ * Keep one score row per job — the highest cv_version wins (ties: the
+ * first row, i.e. the highest score, since loadScores orders by score).
+ * Pure helper, unit-tested in scripts/smoke-test.ts.
+ */
+export function dedupeScores(scores: JobScore[]): JobScore[] {
+  const best = new Map<string, JobScore>();
+  for (const s of scores) {
+    const prev = best.get(s.job_id);
+    if (!prev || s.cv_version > prev.cv_version) best.set(s.job_id, s);
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Carry the user's dismiss/restore choices across a re-score: rows are
+ * keyed by (user, job, cv_version), so a fresh version must not resurrect
+ * a dismissed match. Pure helper, unit-tested in scripts/smoke-test.ts.
+ */
+export function mergeDismissed(
+  rows: { job_id: string; dismissed: boolean }[],
+  existing: { job_id: string; dismissed: boolean }[]
+): { job_id: string; dismissed: boolean }[] {
+  const dismissedByJob = new Map(existing.map((e) => [e.job_id, e.dismissed]));
+  return rows.map((r) => ({ ...r, dismissed: dismissedByJob.get(r.job_id) ?? r.dismissed }));
 }
 
 /** Re-score every stored job against the current CV version. */
 export async function rescoreAll(userId: string, cv: MasterCv, targetRoles: string[]): Promise<number> {
   const { data: jobs, error } = await supabase.from('jobs').select('*');
   if (error) throw new Error(error.message);
+  // Preserve dismiss/restore choices made on earlier versions — a re-score
+  // used to write dismissed:false for every row, silently resurrecting
+  // dismissed matches on every Refresh / CV save.
+  const { data: existing } = await supabase
+    .from('job_scores')
+    .select('job_id, dismissed')
+    .eq('user_id', userId);
+  const dismissedByJob = new Map(((existing ?? []) as { job_id: string; dismissed: boolean }[]).map((e) => [e.job_id, e.dismissed]));
   const rows = ((jobs ?? []) as Job[]).map((job) => {
     const s = scoreJob(cv.raw_text, job, targetRoles);
     return {
@@ -31,12 +68,21 @@ export async function rescoreAll(userId: string, cv: MasterCv, targetRoles: stri
       matched: s.matched,
       missing: s.missing,
       reasons: s.reasons,
-      dismissed: false,
+      dismissed: dismissedByJob.get(job.id) ?? false,
     };
   });
   if (rows.length === 0) return 0;
   const { error: upErr } = await supabase.from('job_scores').upsert(rows, { onConflict: 'user_id,job_id,cv_version' });
   if (upErr) throw new Error(upErr.message);
+  // Drop superseded versions: without this, every CV save (which bumps
+  // cv.version) leaves the old rows behind and the dashboard shows each
+  // job twice — once per version.
+  const { error: delErr } = await supabase
+    .from('job_scores')
+    .delete()
+    .eq('user_id', userId)
+    .neq('cv_version', cv.version);
+  if (delErr) throw new Error(delErr.message);
   return rows.length;
 }
 

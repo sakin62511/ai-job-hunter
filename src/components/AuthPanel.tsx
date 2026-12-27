@@ -38,6 +38,7 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
   const [lockout, setLockout] = useState<Lockout | null>(null);
   const [countdown, setCountdown] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -76,7 +77,13 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
       if (await checkLockout(email)) return;
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        await supabase.rpc('record_failed_attempt', { p_email: email });
+        // Only a wrong password counts toward the 5-attempt lockout. Other
+        // failures — "Email not confirmed", rate limits, network errors —
+        // must not lock the account: an unconfirmed user retrying sign-in
+        // used to burn all 5 attempts and arrive locked after confirming.
+        if (/invalid login credentials/i.test(error.message)) {
+          await supabase.rpc('record_failed_attempt', { p_email: email });
+        }
         const { data } = await supabase.rpc('check_lockout', { p_email: email });
         const lo = data as Lockout | null;
         // Same null case as checkLockout: no auth_attempts row (e.g. the
@@ -87,6 +94,8 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
         } else if (lo.locked) {
           setLockout(lo);
           setError(`Too many failed attempts. Account locked until ${new Date(lo.locked_until!).toLocaleTimeString()} — try again then.`);
+        } else if (/confirm/i.test(error.message)) {
+          setError('Your email is not confirmed yet — check your inbox for the confirmation link, click it, then sign in.');
         } else {
           setError(`Sign-in failed. ${5 - lo.failed_count} attempt(s) left before a 15-minute lockout.`);
         }
@@ -108,7 +117,13 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName } },
+        options: {
+          data: { full_name: fullName },
+          // Without this, the confirmation link redirects to the Supabase
+          // project's Site URL — which was localhost:3000, so a new user
+          // clicking the mail landed nowhere usable. Send them back here.
+          emailRedirectTo: window.location.origin,
+        },
       });
       if (error) throw error;
       const userId = data.user?.id;
@@ -134,13 +149,14 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
 
   async function handleForgot() {
     setError(null);
+    setNotice(null);
     setBusy(true);
     try {
       await callFunction('reset-password', { email, recovery_code: recoveryCode, new_password: newPassword });
       setError(null);
       setMode('signin');
       setPassword('');
-      alert('Password reset. Sign in with your new password.');
+      setNotice('Password reset. Sign in with your new password.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -265,6 +281,7 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
             onClick={() => {
               setMode(m);
               setError(null);
+              setNotice(null);
             }}
             className={`px-3 py-1.5 rounded-lg text-sm font-semibold border whitespace-nowrap ${mode === m ? 'tab-active border' : 'border-transparent text-dim'}`}
           >
@@ -296,6 +313,7 @@ export default function AuthPanel({ onAuthed, authError }: { onAuthed: () => voi
       )}
 
       {error && <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>{error}</p>}
+      {notice && <p className="text-sm mb-3 rounded-xl p-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
 
       <button
         className="btn-primary w-full"

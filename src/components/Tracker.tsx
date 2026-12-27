@@ -95,7 +95,11 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
   }
 
   async function setDismissed(app: Application, dismissed: boolean) {
-    await supabase.from('applications').update({ dismissed }).eq('id', app.id);
+    const { error } = await supabase.from('applications').update({ dismissed }).eq('id', app.id);
+    if (error) {
+      setNotice(`Could not ${dismissed ? 'dismiss' : 'restore'} that application: ${error.message}`);
+      return;
+    }
     load();
   }
 

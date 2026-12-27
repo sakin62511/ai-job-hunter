@@ -37,6 +37,24 @@ export const SKILLS: string[] = [
   'english', 'spanish', 'french', 'german', 'portuguese', 'bangla', 'hindi',
 ];
 
+export function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Word-boundary skill check — the ONE place this rule lives. A plain
+ * `text.includes(skill)` is wrong here: "java" matches "JavaScript" and
+ * "go" matches "going"/"Google", so the tailor would claim skills the CV
+ * never evidences (and the ATS would count them as matched) while the
+ * scorer — which already uses this boundary rule — flags them missing.
+ * Keep all three engines on this helper.
+ */
+export function containsSkill(text: string, skill: string): boolean {
+  const padded = ` ${text.toLowerCase()} `;
+  const re = new RegExp(`(^|[^a-z0-9+#])${escapeRegExp(skill.toLowerCase())}([^a-z0-9+#]|$)`, 'i');
+  return re.test(padded);
+}
+
 /** Role-family keywords used to label a job for salary estimates. */
 export const ROLE_FAMILIES: { family: string; keywords: string[] }[] = [
   { family: 'Software Engineering', keywords: ['engineer', 'developer', 'software', 'backend', 'frontend', 'full stack', 'full-stack', 'devops', 'sre', 'mobile'] },
