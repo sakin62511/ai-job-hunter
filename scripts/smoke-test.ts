@@ -318,7 +318,7 @@ check('unknown stays unknown', parseVoiceCommand('what is the weather').type ===
 console.log('— Gap 1+2 follow-up (28 Dec re-test) —');
 // The re-test's Freelance Writer job: a video-editor CV shares no lexicon
 // skill with it, so matched is legitimately empty — the card must still
-// SHOW the matched line (honest "none yet"), and the stored reasons must
+// SHOW the matched line (honest empty state), and the stored reasons must
 // say so explicitly instead of silently omitting it.
 const WRITER_JOB: Job = {
   ...JOB,
@@ -335,10 +335,13 @@ const WRITER_JOB: Job = {
 };
 const writerScore = scoreJob(TEST_CV.raw_text, WRITER_JOB, ['Video Editor']);
 check('Gap 1: writer job has no matched skills for a video CV', writerScore.matched.length === 0, writerScore.matched.join(', '));
-check('Gap 1: empty matched is stated in the stored reasons', writerScore.reasons.some((r) => /No matched skills yet/.test(r)), writerScore.reasons.join(' | '));
+check('Gap 1: empty matched is stated in the stored reasons', writerScore.reasons.some((r) => /^No skills from this posting appear in your CV/.test(r)), writerScore.reasons.join(' | '));
+// Evening prefix fix (28 Dec): the old "No matched skills yet — " /
+// "none yet — " prefixes must not survive anywhere in a stored reason.
+check('Gap 1: old no-match prefixes are gone', !writerScore.reasons.some((r) => /No matched skills yet|none yet/.test(r)), writerScore.reasons.join(' | '));
 // Midday nit fix (28 Dec): the reason bullet must use the same wording as
 // the card's Matched line, so the two never disagree again.
-check('Gap 1: no-match reason matches the Matched-line copy', writerScore.reasons.some((r) => /no skills from this posting appear in your CV/.test(r)), writerScore.reasons.join(' | '));
+check('Gap 1: no-match reason matches the Matched-line copy', writerScore.reasons.some((r) => /no skills from this posting appear in your CV/i.test(r)), writerScore.reasons.join(' | '));
 check('Gap 1: writer job still flags communication as missing', writerScore.missing.includes('communication'), writerScore.missing.join(', '));
 const writerPacket = tailorPacket(TEST_CV, WRITER_JOB, ['Video Editor']);
 check('Gap 2: writer packet flags communication, never claims it', writerPacket.flagged_claims.some((f) => /"communication"/i.test(f)));

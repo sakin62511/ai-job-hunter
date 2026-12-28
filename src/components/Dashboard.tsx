@@ -321,7 +321,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
                   <span key={m} className="chip-matched">✓ {m}</span>
                 ))
               ) : (
-                <span className="text-dim">none yet — no skills from this posting appear in your CV</span>
+                <span className="text-dim">No skills from this posting appear in your CV</span>
               )}
             </p>
             {s.missing.length > 0 && (
@@ -379,9 +379,15 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
               Your hunt, <em style={{ color: 'var(--accent)' }}>at a glance.</em>
             </h2>
             <p className="text-dim text-sm mt-1.5">
-              Last checked {fmtDate(lastChecked)} · {jobCount} jobs in the feed ·{' '}
-              {lastChecked ? 'freshness verified against the posting date' : 'press Refresh jobs to fill the feed'}
-              {' · '}Alerts on for: {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'no target roles yet — set them in Settings'}
+              {loading ? (
+                'Loading your matches…'
+              ) : (
+                <>
+                  Last checked {fmtDate(lastChecked)} · {jobCount} jobs in the feed ·{' '}
+                  {lastChecked ? 'freshness verified against the posting date' : 'press Refresh jobs to fill the feed'}
+                  {' · '}Alerts on for: {profile.target_roles.length > 0 ? profile.target_roles.join(', ') : 'no target roles yet — set them in Settings'}
+                </>
+              )}
             </p>
             <p className="text-dim text-xs mt-1">
               Jobs come from the shared Remotive feed — the same postings for every user. Scores are personal: they
