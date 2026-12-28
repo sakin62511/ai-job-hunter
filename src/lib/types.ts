@@ -62,7 +62,7 @@ export interface MasterCv {
 
 export interface Job {
   id: string;
-  source: 'remotive' | 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'manual';
+  source: 'remotive' | 'remoteok' | 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'manual';
   external_id: string;
   title: string;
   company: string;
@@ -80,6 +80,23 @@ export interface Job {
   tags: string[];
   published_at: string | null;
   fetched_at: string;
+}
+
+// Display name for a job's feed, for the per-card attribution line.
+// Remote OK's API terms require the app to mention Remote OK as a source
+// (and job links carry no nofollow) — the Dashboard renders this label
+// for every card, so no feed is ever silently relabelled as another.
+export function sourceLabel(source: Job['source'], company?: string): string {
+  switch (source) {
+    case 'remotive':
+      return 'Remotive';
+    case 'remoteok':
+      return 'Remote OK';
+    case 'manual':
+      return 'Added by you';
+    default:
+      return company || source;
+  }
 }
 
 export interface JobScore {

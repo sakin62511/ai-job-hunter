@@ -11,6 +11,7 @@
 import { scoreJob, postingAge, sponsorshipSignal } from '../src/lib/scoring';
 import { tailorPacket, atsCheck, buildInterviewPrep, evidenceFor, packetEvidence } from '../src/lib/tailoring';
 import { salaryInfo, parseSalary, formatSalary } from '../src/lib/salary';
+import { sourceLabel } from '../src/lib/types';
 import { countNonLatin, cvMeaningfulLength } from '../src/lib/text';
 import { checkPdf } from '../src/lib/pdf';
 import { parseVoiceCommand } from '../src/lib/voice';
@@ -353,6 +354,29 @@ const vidEv = packetEvidence(TEST_CV, VIDEO_JOB, vidPacket.used_bullets);
 check('Gap 2: video job evidence has both skills and bullets', vidEv.skills.length > 0 && vidEv.bullets.length > 0, `skills=${vidEv.skills.length} bullets=${vidEv.bullets.length}`);
 const emptyEv = packetEvidence(TEST_CV, DEV_JOB, []);
 check('Gap 2: genuinely empty evidence stays empty (honest, not padded)', emptyEv.skills.length === 0 && emptyEv.bullets.length === 0);
+
+console.log('— second source: Remote OK (28 Dec) —');
+check('sourceLabel: remoteok reads Remote OK', sourceLabel('remoteok') === 'Remote OK');
+check('sourceLabel: remotive stays Remotive', sourceLabel('remotive') === 'Remotive');
+check('sourceLabel: ATS falls back to the board/company', sourceLabel('greenhouse', 'acme') === 'acme');
+check('sourceLabel: manual reads Added by you', sourceLabel('manual') === 'Added by you');
+const ROK_JOB: Job = {
+  ...JOB,
+  id: 'job-rok',
+  source: 'remoteok',
+  external_id: 'remoteok:1139538',
+  title: 'Content Orchestrator',
+  company: 'Mission Inbox',
+  url: 'https://remoteOK.com/remote-jobs/remote-content-orchestrator-mission-inbox-1139538',
+  description: 'Run all content for the company. Own the LinkedIn and X accounts, the content calendar, and ghostwriting for founders.',
+  tags: ['content writing', 'marketing', 'saas'],
+  salary_raw: null,
+  salary_min: null,
+  salary_max: null,
+  salary_currency: null,
+};
+const rokScore = scoreJob(CV.raw_text, ROK_JOB, ['Frontend Developer', 'React Developer']);
+check('remoteok job scores through the same engine', rokScore.score >= 0 && rokScore.score <= 100 && rokScore.reasons.length >= 1, `score=${rokScore.score}`);
 
 console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED' : `\n${failures} SMOKE TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

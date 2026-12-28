@@ -11,10 +11,12 @@
 // Each job shows: score ring with reasons, matched/missing chips, salary
 // (listed or "Market est."), posting age + stale flag + last-checked date,
 // sponsorship signal, and the Remotive attribution link. Weak matches are
+// sponsorship signal, and the per-source attribution link. Weak matches are
 // labelled "probably skip". Nothing is ever auto-sent.
 
 import { useEffect, useState } from 'react';
 import type { JobScore, MasterCv, Profile } from '../lib/types';
+import { sourceLabel } from '../lib/types';
 import { loadScores, refreshJobs, rescoreAll, getJobsFreshness, checkTailorLimits } from '../lib/data';
 import { postingAge, sponsorshipSignal } from '../lib/scoring';
 import { salaryInfo, formatSalary } from '../lib/salary';
@@ -295,7 +297,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         </div>
 
         <p className="text-dim text-xs mt-3">
-          Checked {fmtDate(job.fetched_at)} · Source: Remotive → employer career page
+          Checked {fmtDate(job.fetched_at)} · Source: {sourceLabel(job.source, job.company)} → employer career page
         </p>
 
         {scored ? (
@@ -360,7 +362,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
           )}
         </div>
         <p className="text-dim text-[11px] mt-3">
-          Job via Remotive — <a className="underline" href={job.url} target="_blank" rel="noreferrer">view on Remotive</a>
+          Job via {sourceLabel(job.source, job.company)} — <a className="underline" href={job.url} target="_blank" rel="noreferrer">view on {sourceLabel(job.source, job.company)}</a>
         </p>
       </article>
     );
@@ -390,7 +392,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
               )}
             </p>
             <p className="text-dim text-xs mt-1">
-              Jobs come from the shared Remotive feed — the same postings for every user. Scores are personal: they
+              Jobs come from the shared Remotive + Remote OK feeds — the same postings for every user. Scores are personal: they
               come only from your CV, never from the shared pool.
             </p>
           </div>

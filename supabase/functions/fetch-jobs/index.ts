@@ -1,9 +1,14 @@
 // Edge Function: fetch-jobs
-// Primary job feed: Remotive (public API) + ATS public APIs (Greenhouse,
-// Lever, Ashby, Workable) driven by rows in public.job_sources.
-// Respects Remotive's terms: max ~4 requests/day (this function skips a
-// re-fetch within 6 hours), links back to the Remotive URL, and never
-// re-submits Remotive jobs to third-party job sites.
+// Job feeds: Remotive (public API) + Remote OK (public API, second feed
+// since 28 Dec 2026 — the Remotive feed alone returns ~10 jobs) + ATS
+// public APIs (Greenhouse, Lever, Ashby, Workable) driven by rows in
+// public.job_sources.
+// Respects each feed's terms: max ~4 requests/day per feed (this
+// function skips a re-fetch within 6 hours), links back to the source
+// URL (Remotive / Remote OK listing), and never re-submits feed jobs
+// to third-party job sites. Remote OK's terms also require the app to
+// mention Remote OK as a source — the Dashboard renders a per-source
+// attribution line for every card, and job links carry no nofollow.
 // Deploy: supabase functions deploy fetch-jobs
 // Schedule: .github/workflows/daily-jobs.yml calls this once a day.
 
@@ -27,6 +32,14 @@ function json(body: unknown, status = 200): Response {
 }
 
 const REMOTIVE_URL = 'https://remotive.com/api/remote-jobs?limit=100';
+const REMOTEOK_URL = 'https://remoteok.com/api';
+// Remote OK returns its latest ~100 jobs (all remote by definition) plus
+// a legal-notice object as the first array element — fetchRemoteOK skips
+// it. Terms (verified live 28 Dec 2026): free, no key; link back with
+// follow (no nofollow) and mention Remote OK as a source. One call per
+// fetch, same daily cadence as Remotive. Salary figures are Remote OK's
+// own numbers, passed through verbatim (some postings quote monthly
+// contractor rates — the app shows them as listed, never converted).
 const MIN_REFETCH_MS = 6 * 60 * 60 * 1000; // 6h — keeps us under Remotive's ~4/day guidance
 
 interface JobRow {
@@ -111,6 +124,72 @@ async function fetchRemotive(): Promise<JobRow[]> {
       tags: (j.tags as string[]) || [],
       published_at: j.publication_date ? new Date(String(j.publication_date)).toISOString() : null,
     };
+  });
+}
+
+async function fetchRemoteOK(): Promise<JobRow[]> {
+  const res = await fetch(REMOTEOK_URL, {
+    headers: { 'User-Agent': 'AI-Job-Hunter/1.0 (https://ai-job-hunter-1sb.pages.dev)' },
+  });
+  if (!res.ok) throw new Error(`Remote OK API ${res.status}`);
+  const data = await res.json();
+  const items = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+  return items
+    // First element is the API's legal notice ({ last_updated, legal }),
+    // not a job — skip anything without a job id and position.
+    .filter((j) => j.id !== undefined && j.position !== undefined)
+    .map((j) => {
+      const salaryMin = typeof j.salary_min === 'number' ? j.salary_min : null;
+      const salaryMax = typeof j.salary_max === 'number' ? j.salary_max : null;
+      const published = j.date
+        ? new Date(String(j.date)).toISOString()
+        : typeof j.epoch === 'number'
+          ? new Date(j.epoch * 1000).toISOString()
+          : null;
+      return {
+        source: 'remoteok',
+        external_id: `remoteok:${j.id}`,
+        title: String(j.position ?? ''),
+        company: String(j.company ?? ''),
+        company_logo_url: (j.company_logo as string) || (j.logo as string) || null,
+        location: (j.location as string) || null,
+        remote: true, // every Remote OK posting is remote by definition
+        category: null,
+        job_type: null,
+        salary_raw: null, // numbers below; the client formats them as Listed
+        salary_min: salaryMin,
+        salary_max: salaryMax,
+        salary_currency: salaryMin !== null || salaryMax !== null ? 'USD' : null,
+        url: String(j.url ?? ''),
+        description: stripHtml(String(j.description ?? '')),
+        tags: (j.tags as string[]) || [],
+        published_at: published,
+      };
+    });
+}
+
+// Normalise a job URL for cross-source dedupe: lowercase host + path,
+// drop trailing slash and query/fragment (tracking params). Two feeds
+// can carry the same posting under different listing URLs (Remotive vs
+// Remote OK pages), so this catches same-URL dupes only — cross-board
+// same-job dupes with different URLs are a known follow-up, not
+// silently merged here.
+function normalizeJobUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}`;
+  } catch {
+    return url.trim().toLowerCase().replace(/\/+$/, '');
+  }
+}
+
+function dedupeJobsByUrl(jobs: JobRow[]): JobRow[] {
+  const seen = new Set<string>();
+  return jobs.filter((j) => {
+    const key = normalizeJobUrl(j.url);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 
@@ -254,18 +333,20 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Skip if we fetched recently (Remotive: max ~4/day).
+    // Skip if we fetched recently (each feed: max ~4/day). The gate keys
+    // on the newest fetched_at across ALL sources, so one feed's success
+    // does not leave the other retrying every call, and one feed's
+    // failure does not block the other past the window.
     const { data: latest } = await supabase
       .from('jobs')
       .select('fetched_at')
-      .eq('source', 'remotive')
       .order('fetched_at', { ascending: false })
       .limit(1)
       .maybeSingle();
     const body = await req.json().catch(() => ({}));
     const force = body?.force === true;
     if (!force && latest?.fetched_at && Date.now() - new Date(latest.fetched_at).getTime() < MIN_REFETCH_MS) {
-      return json({ fetched: 0, skipped: 'fetched recently (Remotive max ~4/day)' });
+      return json({ fetched: 0, skipped: 'fetched recently (feeds allow ~4/day each)' });
     }
 
     const all: JobRow[] = [];
@@ -274,6 +355,11 @@ Deno.serve(async (req) => {
       all.push(...(await fetchRemotive()));
     } catch (e) {
       errors.push(`remotive: ${(e as Error).message}`);
+    }
+    try {
+      all.push(...(await fetchRemoteOK()));
+    } catch (e) {
+      errors.push(`remoteok: ${(e as Error).message}`);
     }
 
     const { data: sources } = await supabase.from('job_sources').select('type, identifier').eq('enabled', true);
@@ -288,7 +374,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (all.length > 0) {
+    // Dedupe by normalised URL across feeds before upsert (the same
+    // posting can arrive from two feeds under one URL); the upsert below
+    // still dedupes by external_id on re-fetch.
+    const deduped = dedupeJobsByUrl(all);
+    if (deduped.length > 0) {
       // Stamp every row with this fetch's time (28 Dec fix): the upsert
       // payload previously carried no fetched_at, so on conflict the DB
       // default never fired and MAX(fetched_at) froze at the last INSERT
@@ -297,12 +387,12 @@ Deno.serve(async (req) => {
       // could never trigger. Stamping here makes MAX(fetched_at) the last
       // successful fetch again.
       const now = new Date().toISOString();
-      const stamped = all.map((j) => ({ ...j, fetched_at: now }));
+      const stamped = deduped.map((j) => ({ ...j, fetched_at: now }));
       const { error } = await supabase.from('jobs').upsert(stamped, { onConflict: 'external_id' });
       if (error) throw error;
     }
 
-    return json({ fetched: all.length, errors });
+    return json({ fetched: deduped.length, errors });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }
