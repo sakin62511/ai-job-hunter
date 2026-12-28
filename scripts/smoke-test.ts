@@ -336,6 +336,9 @@ const WRITER_JOB: Job = {
 const writerScore = scoreJob(TEST_CV.raw_text, WRITER_JOB, ['Video Editor']);
 check('Gap 1: writer job has no matched skills for a video CV', writerScore.matched.length === 0, writerScore.matched.join(', '));
 check('Gap 1: empty matched is stated in the stored reasons', writerScore.reasons.some((r) => /No matched skills yet/.test(r)), writerScore.reasons.join(' | '));
+// Midday nit fix (28 Dec): the reason bullet must use the same wording as
+// the card's Matched line, so the two never disagree again.
+check('Gap 1: no-match reason matches the Matched-line copy', writerScore.reasons.some((r) => /no skills from this posting appear in your CV/.test(r)), writerScore.reasons.join(' | '));
 check('Gap 1: writer job still flags communication as missing', writerScore.missing.includes('communication'), writerScore.missing.join(', '));
 const writerPacket = tailorPacket(TEST_CV, WRITER_JOB, ['Video Editor']);
 check('Gap 2: writer packet flags communication, never claims it', writerPacket.flagged_claims.some((f) => /"communication"/i.test(f)));
