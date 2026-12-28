@@ -47,6 +47,11 @@ interface JobRow {
   description: string;
   tags: string[];
   published_at: string | null;
+  // Optional here — the fetchers don't set it; the upsert below stamps
+  // every row with the fetch time. The DB default only fires on INSERT,
+  // so without the stamp MAX(fetched_at) — the dashboard's "Last checked"
+  // and the 6h refetch gate — freezes at the last INSERT date.
+  fetched_at?: string;
 }
 
 function stripHtml(html: string): string {
@@ -284,7 +289,16 @@ Deno.serve(async (req) => {
     }
 
     if (all.length > 0) {
-      const { error } = await supabase.from('jobs').upsert(all, { onConflict: 'external_id' });
+      // Stamp every row with this fetch's time (28 Dec fix): the upsert
+      // payload previously carried no fetched_at, so on conflict the DB
+      // default never fired and MAX(fetched_at) froze at the last INSERT
+      // (12/25/2026) even though the cron fetched 11–12 jobs daily — the
+      // dashboard showed "Last checked 12/25" and the 6h refetch gate
+      // could never trigger. Stamping here makes MAX(fetched_at) the last
+      // successful fetch again.
+      const now = new Date().toISOString();
+      const stamped = all.map((j) => ({ ...j, fetched_at: now }));
+      const { error } = await supabase.from('jobs').upsert(stamped, { onConflict: 'external_id' });
       if (error) throw error;
     }
 
