@@ -392,7 +392,7 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
               )}
             </p>
             <p className="text-dim text-xs mt-1">
-              Jobs come from the shared Remotive + Remote OK feeds — the same postings for every user. Scores are personal: they
+              Jobs come from the Remotive feed — the same postings for every user. Remote OK jobs join after the next update. Scores are personal: they
               come only from your CV, never from the shared pool.
             </p>
           </div>
