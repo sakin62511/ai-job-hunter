@@ -5,7 +5,7 @@
 // mark applied" and only moves the stage. Re-tailoring an applied packet
 // asks for confirmation first and demotes it back to review.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Application, ApplicationStage, MasterCv, Profile } from '../lib/types';
 import { tailorPacket, packetEvidence } from '../lib/tailoring';
@@ -26,15 +26,60 @@ interface Props {
   refreshKey: number;
 }
 
+// Reload persistence (28 Dec reload-state fix): the open packet, the
+// kanban/table view, the dismissed toggle and the last notice survive a
+// reload — the old code reset them all, so a reload while a packet was
+// open dropped the user back to the Matches list. Notices expire after
+// 24h so a stale message never haunts the tracker.
+const TRACK_KEY = (userId: string) => `ajh-tracker-${userId}`;
+const NOTICE_TTL_MS = 24 * 60 * 60 * 1000;
+interface TrackPersist {
+  selectedId?: string | null;
+  view?: 'kanban' | 'table';
+  showDismissed?: boolean;
+  notice?: { text: string; at: number } | null;
+}
+function readTrackPersist(userId: string): TrackPersist {
+  try {
+    return JSON.parse(localStorage.getItem(TRACK_KEY(userId)) ?? '{}') as TrackPersist;
+  } catch {
+    return {};
+  }
+}
+
 export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
   const [apps, setApps] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Application | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [showDismissed, setShowDismissed] = useState(false);
-  const [view, setView] = useState<'kanban' | 'table'>('kanban');
+  const [notice, setNotice] = useState<string | null>(() => {
+    const n = readTrackPersist(userId).notice;
+    return n && Date.now() - n.at < NOTICE_TTL_MS ? n.text : null;
+  });
+  const [showDismissed, setShowDismissed] = useState(() => readTrackPersist(userId).showDismissed ?? false);
+  const [view, setView] = useState<'kanban' | 'table'>(() => readTrackPersist(userId).view ?? 'kanban');
   const [flagText, setFlagText] = useState('');
   const [showFlagForm, setShowFlagForm] = useState(false);
+
+  // Persist the open packet id / view / dismissed toggle / notice on every
+  // change; the notice keeps its original timestamp so the 24h expiry is
+  // measured from when it was set, not from the last render.
+  const lastNoticeRef = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      const prev = readTrackPersist(userId);
+      let noticeEntry = prev.notice ?? null;
+      if (notice && notice !== lastNoticeRef.current) noticeEntry = { text: notice, at: Date.now() };
+      else if (!notice) noticeEntry = null;
+      lastNoticeRef.current = notice;
+      localStorage.setItem(
+        TRACK_KEY(userId),
+        JSON.stringify({ selectedId: selected?.id ?? null, view, showDismissed, notice: noticeEntry })
+      );
+    } catch {
+      // Private mode / quota — the tracker still works, state just doesn't
+      // survive a reload.
+    }
+  }, [userId, selected, view, showDismissed, notice]);
 
   // Reset the flag form whenever a different packet is opened.
   useEffect(() => {
@@ -84,7 +129,18 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     if (error) setNotice(error.message);
-    else setApps((data ?? []) as unknown as Application[]);
+    else {
+      const rows = (data ?? []) as unknown as Application[];
+      setApps(rows);
+      // Re-open the packet that was open before the reload (if it still
+      // exists) — the id is stored in localStorage, the full row comes
+      // from the fresh fetch so the packet is never stale.
+      const pendingId = readTrackPersist(userId).selectedId;
+      if (pendingId) {
+        const match = rows.find((a) => a.id === pendingId);
+        if (match) setSelected(match);
+      }
+    }
     setLoading(false);
   }
 
@@ -167,7 +223,14 @@ export default function Tracker({ userId, profile, cv, refreshKey }: Props) {
           </button>
         ))}
       </div>
-      {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {notice && (
+        <div className="text-sm rounded-xl p-3 mb-4 break-words flex items-start gap-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>
+          <p className="flex-1">{notice}</p>
+          <button className="btn-ghost text-xs shrink-0" onClick={() => setNotice(null)} aria-label="Dismiss notice">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {dueFollowUps.length > 0 && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">

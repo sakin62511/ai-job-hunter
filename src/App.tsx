@@ -3,7 +3,7 @@
 // RPC ensure_profile). Trial: 30-day free month from sign-up, then the
 // free plan (tracker, 5 tailored/month, ATS score) — enforced in Postgres.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, isConfigured } from './lib/supabase';
 import type { MasterCv, Profile } from './lib/types';
 import AuthPanel from './components/AuthPanel';
@@ -35,8 +35,22 @@ export default function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [cv, setCv] = useState<MasterCv | null>(null);
-  const [tab, setTab] = useState<Tab>('dashboard');
+  // Reload persistence (28 Dec reload-state fix): the active tab survives
+  // a reload — the old code always came back to Matches, so a reload while
+  // a packet was open in the Tracker dropped the user back to the feed.
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = localStorage.getItem('ajh-tab');
+    return saved === 'dashboard' || saved === 'tracker' || saved === 'cv' || saved === 'pricing' || saved === 'settings' || saved === 'admin'
+      ? saved
+      : 'dashboard';
+  });
   const [loading, setLoading] = useState(true);
+  // First-bootstrap guard (28 Dec reload-flash fix): once the first
+  // bootstrap has finished, later re-bootstraps (sign-in event, onboarding
+  // done) update profile/CV in place and must never flip `loading` back
+  // on — flipping it unmounts the Dashboard and loses filters, the open
+  // packet and notices.
+  const bootedRef = useRef(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [referralJobId, setReferralJobId] = useState<string | null>(null);
   const [trackerKey, setTrackerKey] = useState(0);
@@ -68,8 +82,12 @@ export default function App() {
     localStorage.setItem('ajh-voice-lang', voiceLang);
   }, [voiceLang]);
 
+  useEffect(() => {
+    localStorage.setItem('ajh-tab', tab);
+  }, [tab]);
+
   const bootstrap = useCallback(async () => {
-    setLoading(true);
+    if (!bootedRef.current) setLoading(true);
     setAuthError(null);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -97,6 +115,7 @@ export default function App() {
       setAuthError((e as Error).message);
     } finally {
       setLoading(false);
+      bootedRef.current = true;
     }
   }, []);
 
@@ -184,9 +203,25 @@ export default function App() {
   }
 
   if (loading) {
+    // Initial boot: render the app shell (header + content area) with a
+    // small inline loader — never a bare full-screen "Loading…" page. On
+    // reload with a valid session this is the first paint, so a full-screen
+    // takeover reads as a flash even when the bootstrap itself is fast.
+    // (The TOKEN_REFRESHED early return from 0624ccb stays untouched —
+    // this only changes what the initial boot paints.)
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-dim">Loading AI Job Hunter…</p>
+      <div className="min-h-screen">
+        <header className="app-header">
+          <div className="max-w-6xl mx-auto px-4 h-[60px] flex items-center gap-3">
+            <span className="wordmark">
+              AI Job Hunter<span style={{ color: 'var(--accent)' }}>.</span>
+            </span>
+            <span className="text-dim text-xs hidden lg:inline">Job matches with proof</span>
+          </div>
+        </header>
+        <main className="max-w-6xl mx-auto px-4 py-6">
+          <p className="text-dim text-sm">Loading your matches…</p>
+        </main>
       </div>
     );
   }

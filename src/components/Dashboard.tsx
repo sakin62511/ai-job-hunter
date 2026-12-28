@@ -14,7 +14,7 @@
 // sponsorship signal, and the per-source attribution link. Weak matches are
 // labelled "probably skip". Nothing is ever auto-sent.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JobScore, MasterCv, Profile } from '../lib/types';
 import { sourceLabel } from '../lib/types';
 import { loadScores, refreshJobs, rescoreAll, getJobsFreshness, checkTailorLimits } from '../lib/data';
@@ -24,6 +24,26 @@ import { tailorPacket, buildInterviewPrep } from '../lib/tailoring';
 import { supabase } from '../lib/supabase';
 
 type Filter = 'all' | 'strong' | 'skip' | 'dismissed';
+
+// Reload persistence (28 Dec reload-state fix): the filter, the two
+// toggles and the last notice survive a reload — the old code reset them
+// all to defaults, so a reload dropped the user's place in the feed.
+// Notices expire after 24h so a stale message never haunts the feed.
+const DASH_KEY = (userId: string) => `ajh-dashboard-${userId}`;
+const NOTICE_TTL_MS = 24 * 60 * 60 * 1000;
+interface DashPersist {
+  filter?: Filter;
+  remoteOnly?: boolean;
+  hideStale?: boolean;
+  notice?: { text: string; at: number } | null;
+}
+function readDashPersist(userId: string): DashPersist {
+  try {
+    return JSON.parse(localStorage.getItem(DASH_KEY(userId)) ?? '{}') as DashPersist;
+  } catch {
+    return {};
+  }
+}
 
 interface Props {
   userId: string;
@@ -66,15 +86,42 @@ function fmtDate(iso: string | null): string {
 
 export default function Dashboard({ userId, profile, cv, onTailored, onOpenReferral, voiceSignal }: Props) {
   const [scores, setScores] = useState<JobScore[]>([]);
-  const [filter, setFilter] = useState<Filter>('all');
-  const [remoteOnly, setRemoteOnly] = useState(false);
-  const [hideStale, setHideStale] = useState(false);
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = readDashPersist(userId).filter;
+    return f === 'strong' || f === 'skip' || f === 'dismissed' ? f : 'all';
+  });
+  const [remoteOnly, setRemoteOnly] = useState(() => readDashPersist(userId).remoteOnly ?? false);
+  const [hideStale, setHideStale] = useState(() => readDashPersist(userId).hideStale ?? false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(() => {
+    const n = readDashPersist(userId).notice;
+    return n && Date.now() - n.at < NOTICE_TTL_MS ? n.text : null;
+  });
   const [tailoringId, setTailoringId] = useState<string | null>(null);
   const [lastChecked, setLastChecked] = useState<string | null>(null);
   const [jobCount, setJobCount] = useState(0);
+
+  // Persist filter / toggles / notice on every change; the notice keeps
+  // its original timestamp so the 24h expiry is measured from when it
+  // was set, not from the last render.
+  const lastNoticeRef = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      const prev = readDashPersist(userId);
+      let noticeEntry = prev.notice ?? null;
+      if (notice && notice !== lastNoticeRef.current) noticeEntry = { text: notice, at: Date.now() };
+      else if (!notice) noticeEntry = null;
+      lastNoticeRef.current = notice;
+      localStorage.setItem(
+        DASH_KEY(userId),
+        JSON.stringify({ filter, remoteOnly, hideStale, notice: noticeEntry })
+      );
+    } catch {
+      // Private mode / quota — the feed still works, state just doesn't
+      // survive a reload.
+    }
+  }, [userId, filter, remoteOnly, hideStale, notice]);
 
   async function load() {
     setLoading(true);
@@ -448,7 +495,14 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
         </button>
       </div>
 
-      {notice && <p className="text-sm rounded-xl p-3 mb-4 break-words" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>{notice}</p>}
+      {notice && (
+        <div className="text-sm rounded-xl p-3 mb-4 break-words flex items-start gap-3" style={{ background: 'var(--tint)', border: '1px solid var(--border)' }}>
+          <p className="flex-1">{notice}</p>
+          <button className="btn-ghost text-xs shrink-0" onClick={() => setNotice(null)} aria-label="Dismiss notice">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {!cv && (
         <div className="glass rounded-2xl p-4 mb-4 text-sm">
