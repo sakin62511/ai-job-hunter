@@ -102,7 +102,13 @@ export default function App() {
 
   useEffect(() => {
     bootstrap();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      // TOKEN_REFRESHED fires on its own ~hourly (supabase-js auto-refresh):
+      // the session is still valid, so re-bootstrapping would flash the
+      // full-screen "Loading…" and unmount the Dashboard (losing filters,
+      // the open packet and notices) for no reason. Only real auth changes
+      // re-bootstrap.
+      if (event === 'TOKEN_REFRESHED') return;
       if (session?.user) bootstrap();
       else {
         setUserId(null);

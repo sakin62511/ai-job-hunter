@@ -129,7 +129,9 @@ export default function Dashboard({ userId, profile, cv, onTailored, onOpenRefer
       setNotice(
         (res.fetched > 0
           ? `Fetched ${res.fetched} fresh jobs and re-scored your matches.`
-          : 'Feed is already fresh (Remotive allows ~4 fetches a day) — re-scored your matches against the stored jobs.') + rescoreNote
+          : res.errors.length > 0
+            ? `Could not reach the job feeds (${res.errors.join('; ')}) — no new jobs this time. Your stored matches are still here; the daily refresh will retry.`
+            : 'Feed is already fresh (Remotive allows ~4 fetches a day) — re-scored your matches against the stored jobs.') + rescoreNote
       );
     } catch (e) {
       setNotice(

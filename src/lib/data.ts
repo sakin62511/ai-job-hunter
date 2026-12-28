@@ -96,9 +96,12 @@ export async function rescoreAll(userId: string, cv: MasterCv, targetRoles: stri
  * function is unreachable, the error is surfaced honestly and the stored
  * jobs stay usable.
  */
-export async function refreshJobs(userId: string, targetRoles: string[]): Promise<{ fetched: number; via: string }> {
-  const res = await callFunction<{ fetched: number; skipped?: string }>('fetch-jobs', { search: targetRoles[0] ?? '' });
-  return { fetched: res.fetched ?? 0, via: res.skipped ? `server (skipped: ${res.skipped})` : 'server' };
+export async function refreshJobs(userId: string, targetRoles: string[]): Promise<{ fetched: number; via: string; errors: string[] }> {
+  const res = await callFunction<{ fetched: number; skipped?: string; errors?: string[] }>('fetch-jobs', { search: targetRoles[0] ?? '' });
+  // The function returns `errors` (per-feed failures) alongside fetched: 0
+  // — without them the Dashboard told the user the feed was "already
+  // fresh" when both feeds had actually failed. Thread them through.
+  return { fetched: res.fetched ?? 0, via: res.skipped ? `server (skipped: ${res.skipped})` : 'server', errors: res.errors ?? [] };
 }
 
 /** Feed freshness for the dashboard header: newest fetch + job count. */
