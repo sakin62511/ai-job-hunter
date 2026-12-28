@@ -151,7 +151,7 @@ daily refresh without GitHub, create a free cron-job.org job hitting:
    Remotive jobs, scores them, lands on the ranked feed).
 3. Tailor a strong match → check the Review queue → open the employer posting →
    apply there → "I've submitted on the employer posting — mark applied".
-4. Settings → Export JSON/CSV works (the browser extension reads these files).
+4. Settings → Export JSON/CSV works (downloads your applications and scores for your own records).
 5. Check the daily-jobs Action ran (or the cron-job.org log) and new jobs appear.
 
 ---

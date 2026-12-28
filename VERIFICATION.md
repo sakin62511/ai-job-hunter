@@ -78,7 +78,7 @@ job sites — all honoured in the code and README.
 | 10 tailored/day + 30-day free-month expiry, server-enforced | ✅ | Postgres trigger + `can_tailor()`; trial → free plan (5/month) after expiry |
 | Pricing: first month free, no card; $12/$19/$29 | ✅ | Copy corrected: no money-back/cancel claims for billing that doesn't exist |
 | Design: deep trust blue + frosted glass, light + dark mode | ✅ | #00123C → #003A9B → #0A66C2 gradient; glass cards; theme toggle |
-| Export JSON/CSV (extension sync path) | ✅ | Settings → Export; extension reads these files |
+| Export JSON/CSV | ✅ | Settings → Export; downloads your applications and scores |
 | Daily job refresh | ✅ | GitHub Action 02:07 UTC + heartbeat (Supabase Free pauses after 1 week idle) |
 
 ## 5. What could NOT be reproduced faithfully (honest gaps)

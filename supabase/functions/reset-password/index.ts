@@ -72,9 +72,14 @@ Deno.serve(async (req) => {
       return json({ error: 'That recovery code is not valid (or was already used).' }, 403);
     }
 
-    await admin.from('recovery_codes').update({ used: true }).eq('id', match.id);
+    // Update the password FIRST, then burn the code: the old order marked
+    // the code used before the password update, so if the update failed
+    // the user lost their only recovery code (there is no email reset)
+    // with the password unchanged. Burning it after a successful update
+    // keeps the code valid for a retry when the update itself fails.
     const { error: updErr } = await admin.auth.admin.updateUserById(userId, { password: String(new_password) });
     if (updErr) throw updErr;
+    await admin.from('recovery_codes').update({ used: true }).eq('id', match.id);
     await admin.from('auth_attempts').delete().eq('email', String(email).toLowerCase());
 
     return json({ ok: true });

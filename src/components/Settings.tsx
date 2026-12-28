@@ -109,7 +109,7 @@ export default function Settings({ userId, profile, cv, onProfileChange, onSignO
         }));
         downloadFile('ai-job-hunter-export.csv', toCsv(rows), 'text/csv');
       }
-      setNotice('Export downloaded. The browser extension reads this JSON/CSV to sync clipped jobs.');
+      setNotice('Export downloaded — your applications and scores as JSON/CSV, for your own records.');
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -206,8 +206,8 @@ export default function Settings({ userId, profile, cv, onProfileChange, onSignO
       <section className="glass rounded-2xl p-5">
         <h3 className="font-bold">Your data</h3>
         <p className="text-dim text-sm mt-1">
-          Export everything — applications, scores, tracker. The browser extension syncs clipped jobs through these
-          files (Export JSON/CSV), since the app has no public API.
+          Export everything — applications, scores, tracker — as JSON or CSV, for your own records. The app has no
+          public API, so this file is how you take your data anywhere.
         </p>
         <div className="flex gap-2 mt-3">
           <button className="btn-ghost text-sm" disabled={exporting} onClick={() => exportData('json')}>

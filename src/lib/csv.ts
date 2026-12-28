@@ -1,5 +1,5 @@
-// Export helpers — the browser extension syncs via Export JSON/CSV
-// (the app has no public API), and the user can take their data anywhere.
+// Export helpers — download your data as JSON/CSV (the app has no public
+// API), so you can take your data anywhere.
 
 export function downloadFile(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
